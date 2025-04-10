@@ -62,6 +62,7 @@ class Exchange {
   private lastBytes = 0
   private lastUpdate = 0
   private speed = 0
+  private watchdog?: number
   private done = false
   private stopped = false
   private connected = false
@@ -112,6 +113,7 @@ class Exchange {
         this.route = route
       },
       lost: () => {
+        clearTimeout(this.watchdog)
         this.connected = false
         this.transfer.detach()
         this.render({ screen: 'reconnecting', file: this.file, bytes: this.bytes })
@@ -140,6 +142,7 @@ class Exchange {
           const rate = (1000 * (bytes - this.lastBytes)) / elapsed
           this.speed = this.speed ? this.speed * 0.65 + rate * 0.35 : rate
         }
+        this.watchProgress()
         this.lastBytes = bytes
         this.lastUpdate = now
         this.render({
@@ -153,12 +156,14 @@ class Exchange {
         })
       },
       verifying: () => {
+        this.watchProgress()
         if (this.file) this.render({ screen: 'verifying', file: this.file })
       },
       complete: (result) => {
         if (!this.file || this.stopped || this.done) return
         this.render({ screen: 'complete', file: this.file, role: this.role, ...result })
         this.done = true
+        clearTimeout(this.watchdog)
         last = undefined
         // The sender has the final receipt. Keep the receiver's Blob URL alive
         // until the user finishes with it, even if the sender exits first.
@@ -166,6 +171,15 @@ class Exchange {
       },
       error: (message) => this.fail(message),
     })
+  }
+
+  private watchProgress() {
+    clearTimeout(this.watchdog)
+    this.watchdog = window.setTimeout(() => {
+      this.fail(
+        'Không nhận được xác nhận trong 90 giây. Kiểm tra kết nối và dung lượng trống trên máy nhận.',
+      )
+    }, 90_000)
   }
 
   private render(view: View) {
@@ -202,9 +216,14 @@ class Exchange {
   }
 
   close(reject = false) {
+    if (this.stopped) return
     this.stopped = true
+    clearTimeout(this.watchdog)
     if (!reject && !this.done) this.transfer.cancel()
-    this.connection.close(reject && this.role === 'sender' ? 'reject' : 'leave')
+    // Don't let the faster signaling path overtake the final RTC receipt.
+    if (this.done && this.role === 'receiver')
+      window.setTimeout(() => this.connection.close(), 2500)
+    else this.connection.close(reject && this.role === 'sender' ? 'reject' : 'leave')
     this.transfer.dispose()
   }
 }

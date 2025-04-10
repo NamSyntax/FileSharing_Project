@@ -97,12 +97,14 @@ export class Peer {
     channel.binaryType = 'arraybuffer'
     channel.onclose = this.lost
     channel.onerror = this.lost
-    channel.onopen = () => {
+    const opened = () => {
       if (this.closed) return
       clearTimeout(this.timeout)
       this.events.open(channel, this.pc.sctp?.maxMessageSize)
       this.route()
     }
+    if (channel.readyState === 'open') opened()
+    else channel.addEventListener('open', opened, { once: true })
   }
 
   private async describe() {

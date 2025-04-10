@@ -119,7 +119,7 @@ async fn approve(a: &mut Browser, b: &mut Browser) {
     assert_eq!(
         a.recv("paired").await,
         json!({
-            "type":"paired", "name":"Điện thoại",
+            "type":"paired", "name":"Điện thoại", "generation":0,
             "iceServers":[{"urls":["stun:stun.example.org:3478"]}]
         })
     );
@@ -187,13 +187,19 @@ async fn disconnected_peer_returns_and_stale_sockets_lose_authority() {
     new_a
         .send(json!({"type":"resume","token":created["token"]}))
         .await;
-    new_a.recv("paired").await;
-    new_b.recv("paired").await;
+    let generation = new_a.recv("paired").await["generation"].clone();
+    assert_eq!(generation, 2);
+    assert_eq!(new_b.recv("paired").await["generation"], generation);
     assert_eq!(a.recv("ended").await["reason"], "disconnected");
     a.error(json!({"type":"leave"}), "invalid_state").await;
     a.0.close(None).await.unwrap();
     let signal = json!({"type":"signal","data":{"candidate":null}});
-    new_a.send(signal.clone()).await;
+    new_a
+        .send(json!({"type":"signal","generation":1,"data":{"stale":true}}))
+        .await;
+    new_a
+        .send(json!({"type":"signal","generation":generation, "data":signal["data"]}))
+        .await;
     assert_eq!(new_b.recv("signal").await, signal);
     new_a.0.close(None).await.unwrap();
     new_b.recv("away").await;

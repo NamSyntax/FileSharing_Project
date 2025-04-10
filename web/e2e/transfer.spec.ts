@@ -142,3 +142,46 @@ test('rejects invalid codes and protects a pending receiver', async ({ page, con
   await expect(page.locator('#reason')).toContainText('từ chối')
   await expect(sender.locator('#home')).toBeVisible()
 })
+
+test('finishing on the receiver does not drop a delayed receipt', async ({ page, context }) => {
+  const receiver = await context.newPage()
+  await useBlob(receiver)
+  await receiver.addInitScript(() => {
+    const send = RTCDataChannel.prototype.send
+    RTCDataChannel.prototype.send = function (this: RTCDataChannel, data: string) {
+      if (typeof data === 'string' && JSON.parse(data).kind === 'complete') {
+        setTimeout(() => Reflect.apply(send, this, [data]), 700)
+      } else Reflect.apply(send, this, [data])
+    } as typeof send
+  })
+  await pair(page, receiver, randomBytes(4097))
+  await receiver.locator('#accept').click()
+  await receiver.locator('#finish').click()
+  await expect(receiver.locator('#home')).toBeVisible()
+  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
+})
+
+test('both peers resume from the same negotiation after losing their sockets', async ({
+  page,
+  context,
+}) => {
+  const receiver = await context.newPage()
+  await useBlob(receiver)
+  await context.addInitScript(() => {
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols)
+        Object.assign(window, { dropSession: () => this.close() })
+      }
+    }
+  })
+  const data = randomBytes(131073)
+  await pair(page, receiver, data)
+  await Promise.all(
+    [page, receiver].map((peer) => peer.evaluate(() => Reflect.get(window, 'dropSession')())),
+  )
+  await expect(receiver.locator('#accept')).toBeHidden()
+  await receiver.locator('#accept').click()
+  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
+  expect((await download(receiver)).equals(data)).toBe(true)
+})

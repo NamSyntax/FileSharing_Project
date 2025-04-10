@@ -22,12 +22,23 @@ const SESSION_TTL: Duration = Duration::from_secs(24 * 3600);
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Command {
-    Create { name: String },
-    Join { code: String, name: String },
+    Create {
+        name: String,
+    },
+    Join {
+        code: String,
+        name: String,
+    },
     Approve {},
     Reject {},
-    Signal { data: Map<String, Value> },
-    Resume { token: String },
+    Signal {
+        #[serde(default)]
+        generation: u32,
+        data: Map<String, Value>,
+    },
+    Resume {
+        token: String,
+    },
     Leave {},
 }
 
@@ -59,6 +70,7 @@ enum Event<'a> {
         token: &'a str,
     },
     Paired {
+        generation: u32,
         name: &'a str,
         ice_servers: Vec<IceServer<'a>>,
     },
@@ -152,6 +164,7 @@ struct Room {
     sender: Peer,
     receiver: Option<Peer>,
     approved: bool,
+    generation: u32,
     expires: Instant,
 }
 
@@ -182,10 +195,12 @@ impl Room {
             self.sender.send(Event::Paired {
                 name: &receiver.name,
                 ice_servers: ice.servers(),
+                generation: self.generation,
             });
             receiver.send(Event::Paired {
                 name: &self.sender.name,
                 ice_servers: ice.servers(),
+                generation: self.generation,
             });
         } else {
             self.sender.send(Event::Away);
@@ -254,6 +269,7 @@ impl Rooms {
                         sender,
                         receiver: None,
                         approved: false,
+                        generation: 0,
                         expires: now + INVITE_TTL,
                     },
                 );
@@ -300,6 +316,7 @@ impl Rooms {
                     reason: "disconnected",
                 });
                 peer.link = Link::Online(client.clone());
+                room.generation += 1;
                 *binding = Some(code.clone());
                 room.pair(ice);
             }
@@ -322,7 +339,12 @@ impl Rooms {
                             room.pair(ice);
                             return Ok(());
                         }
-                        Command::Signal { data } if room.approved => {
+                        Command::Signal { data, generation } if room.approved => {
+                            // Both peers can resume at once. Never feed a late offer
+                            // or candidate into the next round of negotiation.
+                            if generation != room.generation {
+                                return Ok(());
+                            }
                             let recipient = if sender {
                                 room.receiver.as_ref().ok_or("invalid_state")?
                             } else {
