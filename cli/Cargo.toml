@@ -1,0 +1,26 @@
+[package]
+name = "toitay-cli"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "ISC"
+description = "Native Tới Tay file transfer client"
+
+[[bin]]
+name = "toitay"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+futures-util = { version = "0.3", features = ["sink"] }
+rand = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+url = "2"
+webrtc = "0.17.5"
