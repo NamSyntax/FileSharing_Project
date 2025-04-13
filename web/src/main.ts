@@ -1,7 +1,7 @@
 import { createUI } from './ui'
 import { Connection } from './session/connection'
 import { deviceName, inviteCode } from './session/protocol'
-import { Transfer } from './transfer'
+import { Transfer, cleanupTemporaryFiles } from './transfer'
 import { validFile, TransferError } from './transfer/protocol'
 import type { Item, Role, Route, View } from './model'
 
@@ -241,3 +241,4 @@ window.addEventListener('pageshow', (e) => {
   if (e.persisted) enter()
 })
 enter()
+void cleanupTemporaryFiles()

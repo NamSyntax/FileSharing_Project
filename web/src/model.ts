@@ -1,7 +1,7 @@
 export type Item = { name: string; size: number }
 export type Role = 'sender' | 'receiver'
 export type Route = 'direct' | 'relay' | 'unknown'
-export type Mode = 'disk' | 'blob' | 'unsupported'
+export type Mode = 'disk' | 'blob' | 'temporary' | 'unsupported'
 
 export type View =
   | { screen: 'home' }

@@ -185,3 +185,38 @@ test('both peers resume from the same negotiation after losing their sockets', a
   await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
   expect((await download(receiver)).equals(data)).toBe(true)
 })
+
+test('a large download survives cleanup in other tabs and is removed after Done', async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(120_000)
+  const { writeFile } = await import('node:fs/promises')
+  const payload = randomBytes(32 * 1024 * 1024 + 13)
+  const path = info.outputPath('đà-lạt.bin')
+  await writeFile(path, payload)
+  const receiver = await context.newPage()
+  await useBlob(receiver)
+  await page.goto('/')
+  await page.locator('#file-input').setInputFiles(path)
+  const code = page.locator('#invite-code')
+  await expect(code).toHaveText(/^\d{4} \d{4}$/)
+  await join(receiver, (await code.innerText()).replace(' ', ''))
+  await page.locator('#approve').click()
+  await expect(receiver.locator('#offer-info')).toContainText('bản tạm')
+  await receiver.locator('#accept').click()
+  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ', { timeout: 90_000 })
+  const count = () =>
+    receiver.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle('toitay-receive-v1')
+      let n = 0
+      for await (const file of dir.values()) if (file.kind === 'file') n++
+      return n
+    })
+  await page.reload()
+  expect(await count()).toBe(1)
+  expect((await download(receiver)).equals(payload)).toBe(true)
+  await receiver.locator('#finish').click()
+  await expect.poll(count).toBe(0)
+})

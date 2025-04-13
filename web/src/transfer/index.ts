@@ -18,6 +18,7 @@ import { modeFor, Output, type Mode, type Result } from './output'
 
 export type { FileInfo, Result }
 export { MAX_BLOB_SIZE } from './output'
+export { cleanupTemporaryFiles } from './temporary'
 export type Progress = { bytes: number; total: number }
 export type TransferEvents = {
   offer: (file: FileInfo, mode: Mode) => void
@@ -160,8 +161,8 @@ export class Transfer {
       }
     }
     this.detach()
-    this.output?.abort()
     if (this.result?.url) URL.revokeObjectURL(this.result.url)
+    this.output?.abort()
     this.hash.destroy()
   }
 

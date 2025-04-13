@@ -268,6 +268,7 @@ export function createUI(actions: Actions): UI {
         const info = {
           disk: 'Chọn nơi lưu khi bấm nhận tệp.',
           blob: 'Bạn có thể lưu tệp sau khi nhận đủ.',
+          temporary: 'Trình duyệt sẽ giữ một bản tạm trên máy này. Hãy lưu tệp trước khi bấm Xong.',
           unsupported: `Trình duyệt này chỉ nhận được tệp tối đa ${size(MAX_BLOB_SIZE)}. Hãy thử trên máy tính có hỗ trợ lưu trực tiếp.`,
         }
         element('sender').textContent = view.name
@@ -317,7 +318,7 @@ export function createUI(actions: Actions): UI {
           ? 'Thiết bị nhận đã kiểm tra tệp. Bạn có thể đóng tab.'
           : view.saved
             ? 'Tệp đã được lưu ở nơi bạn chọn.'
-            : 'Tệp sẵn sàng để lưu. Hãy lưu trước khi đóng tab hoặc bấm Xong.'
+            : 'Hãy bấm Lưu tệp và đợi tải xong trước khi đóng tab hoặc bấm Xong.'
         download.hidden = !view.url
         if (view.url) {
           download.href = view.url
