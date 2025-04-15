@@ -20,3 +20,7 @@ tower-http = { version = "0.7", features = ["fs"] }
 [dev-dependencies]
 futures-util = { version = "0.3", features = ["sink"] }
 tokio-tungstenite = "0.29"
+
+[profile.release]
+lto = "thin"
+strip = true
