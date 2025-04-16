@@ -4,7 +4,7 @@
 
 **Hướng đề xuất** là giữ ứng dụng web, giao diện đen trắng và hai thao tác **Gửi tệp** / **Nhập mã**. Mỗi lần ghép nối đúng hai thiết bị đang online. Rust quản lý phiên. Trình duyệt đọc, truyền, kiểm tra và lưu tệp. Thử WebRTC trên mạng thật trước khi chốt đường truyền.
 
-Đây là phương án để thảo luận dựa trên mã nguồn tại `a87597a`. Tên, ngưỡng thử nghiệm và phạm vi sản phẩm đều là đề xuất. Ứng dụng hiện tại vẫn chạy như cũ.
+Đây là phương án để thảo luận dựa trên mã nguồn tại `a87597a`. Tên, ngưỡng thử nghiệm và phạm vi sản phẩm đều là đề xuất. Đây là tài liệu lịch sử. Xem [README](../README.md) và [giao thức đã triển khai](protocol.md) để biết hành vi hiện tại.
 
 ## 1. Một tình huống đáng làm thật tốt
 
