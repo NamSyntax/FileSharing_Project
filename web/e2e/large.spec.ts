@@ -40,8 +40,8 @@ test('streams 1 GiB into a browser file without a full-size Blob', async ({
     if (status) console.log(status)
   }, 15000)
   try {
-    await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ', { timeout: 1_150_000 })
-    await expect(receiver.locator('#receipt')).toHaveText('Đã lưu')
+    await expect(page.locator('#receipt')).toHaveText('Delivery confirmed', { timeout: 1_150_000 })
+    await expect(receiver.locator('#receipt')).toHaveText('File saved')
     const saved = await receiver.evaluate(async () => {
       const root = await navigator.storage.getDirectory()
       const handle = await root.getFileHandle('large-output.dat')

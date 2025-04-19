@@ -1,10 +1,11 @@
 [package]
-name = "toitay"
+name = "pockettransfer-server"
 version = "2.0.0"
 edition = "2024"
 publish = false
+authors = ["NamSyntax <namsyntax@gmail.com>"]
 license = "ISC"
-description = "Room pairing and WebRTC signaling for Tới Tay"
+description = "Room pairing and WebRTC signaling for PocketTransfer"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }

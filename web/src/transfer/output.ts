@@ -26,7 +26,7 @@ export class Output {
   static async open(file: FileInfo) {
     const output = new Output()
     const mode = modeFor(file)
-    check(mode !== 'unsupported', 'Trình duyệt này chỉ nhận được tệp tối đa 32 MiB.')
+    check(mode !== 'unsupported', 'This browser can receive files up to 32 MiB.')
     if (mode === 'disk') {
       const handle = await browser.showSaveFilePicker!({ suggestedName: file.name })
       output.stream = await handle.createWritable()
@@ -50,7 +50,10 @@ export class Output {
       this.stream = undefined
       if (!temporary) return { saved: true }
       const file = await temporary.handle.getFile()
-      check(file.size === temporary.size, 'Tệp tạm không đầy đủ. Hãy kiểm tra dung lượng trống.')
+      check(
+        file.size === temporary.size,
+        'The temporary file is incomplete. Check available storage.',
+      )
       return { saved: false, url: URL.createObjectURL(file) }
     }
     const url = URL.createObjectURL(new Blob(this.parts, { type: 'application/octet-stream' }))

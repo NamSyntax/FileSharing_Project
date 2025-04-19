@@ -16,10 +16,7 @@ export type Signal =
 
 export class TransferError extends Error {}
 
-export function check(
-  condition: unknown,
-  message = 'Dữ liệu truyền không hợp lệ.',
-): asserts condition {
+export function check(condition: unknown, message = 'Invalid transfer data.'): asserts condition {
   if (!condition) throw new TransferError(message)
 }
 
@@ -31,15 +28,15 @@ export function validFile({ name, size }: FileInfo) {
       name !== '.' &&
       name !== '..' &&
       !/[\x00-\x1f\x7f/\\\u202a-\u202e\u2066-\u2069]/u.test(name),
-    'Tên tệp không hợp lệ.',
+    'Invalid file name.',
   )
-  check(Number.isSafeInteger(size) && size >= 0, 'Dung lượng tệp không hợp lệ.')
+  check(Number.isSafeInteger(size) && size >= 0, 'Invalid file size.')
 }
 
 export function validFrame(frame: number) {
   check(
     Number.isInteger(frame) && frame >= 1024 && frame <= FRAME,
-    'Kênh truyền không hỗ trợ kích thước gói dữ liệu này.',
+    'This connection does not support the requested message size.',
   )
 }
 
@@ -47,7 +44,10 @@ const encoder = new TextEncoder()
 
 export function encode(id: string, signal: Signal, limit: number) {
   const text = JSON.stringify({ v: 1, id, ...signal })
-  check(encoder.encode(text).length <= Math.min(limit, MAX_CONTROL), 'Thông tin tệp quá dài.')
+  check(
+    encoder.encode(text).length <= Math.min(limit, MAX_CONTROL),
+    'The file details are too long.',
+  )
   return text
 }
 
@@ -57,7 +57,7 @@ export function decode(text: string): Signal & { id: string } {
   try {
     msg = JSON.parse(text)
   } catch {
-    throw new TransferError('Không đọc được thông tin phiên truyền.')
+    throw new TransferError('Unable to read transfer details.')
   }
   check(msg?.v === 1 && typeof msg.id === 'string' && /^[0-9a-f]{32}$/.test(msg.id))
   switch (msg.kind) {
@@ -80,7 +80,7 @@ export function decode(text: string): Signal & { id: string } {
     case 'error':
       break
     default:
-      throw new TransferError('Thông điệp không được hỗ trợ.')
+      throw new TransferError('Unsupported transfer message.')
   }
   return msg
 }

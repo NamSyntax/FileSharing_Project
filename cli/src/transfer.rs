@@ -1,4 +1,4 @@
-//! Tới Tay v1. Binary frames are raw bytes on one reliable ordered channel.
+//! PocketTransfer v1. Binary frames are raw bytes on one reliable ordered channel.
 //! Acknowledgements report bytes written, not merely queued for transmission.
 use std::{
     io::ErrorKind,
@@ -192,7 +192,7 @@ fn check_destination(path: &Path) -> Result<&Path> {
 
 fn temporary(path: &Path) -> Result<NamedTempFile> {
     tempfile::Builder::new()
-        .prefix(".toitay-")
+        .prefix(".pockettransfer-")
         .tempfile_in(check_destination(path)?)
         .context("Cannot create temporary file in destination directory")
 }
@@ -353,7 +353,7 @@ mod tests {
         for bad in ["..", "", "a/b", "a\\b", "a\nb", "a\u{202e}b"] {
             assert!(valid_file(bad, 0).is_err());
         }
-        assert!(valid_file("đẹp.png", MAX_SIZE).is_ok());
+        assert!(valid_file("café.png", MAX_SIZE).is_ok());
         assert!(valid_file("x", MAX_SIZE + 1).is_err());
         let message =
             br#"{"v":1,"kind":"ready","id":"0123456789abcdef0123456789abcdef","offset":0}"#;

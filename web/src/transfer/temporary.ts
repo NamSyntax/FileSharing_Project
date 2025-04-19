@@ -2,8 +2,8 @@ import { check, TransferError } from './protocol'
 
 // Never use a remote filename as an OPFS path. Only these generated files in
 // our own directory are eligible for cleanup, never a user-selected handle.
-const DIRECTORY = 'toitay-receive-v1'
-const generatedName = /^tt-[0-9a-f]{32}\.part$/
+const DIRECTORY = 'pockettransfer-receive-v1'
+const generatedName = /^pt-[0-9a-f]{32}\.part$/
 const lockName = (name: string) => DIRECTORY + '/' + name
 
 export function supportsTemporaryFiles() {
@@ -32,22 +32,22 @@ export async function openTemporaryFile(size: number): Promise<TemporaryFile> {
     const { usage, quota } = await navigator.storage.estimate()
     check(
       typeof usage === 'number' && typeof quota === 'number' && Number.isFinite(quota - usage),
-      'Không xác định được dung lượng lưu tạm của trình duyệt.',
+      'Unable to check available browser storage.',
     )
     check(
       quota - usage >= size,
-      'Trình duyệt không đủ chỗ lưu tạm. Hãy giải phóng dung lượng hoặc dùng thiết bị khác.',
+      'Not enough browser storage for a temporary copy. Free up space or use another device.',
     )
 
     const root = await navigator.storage.getDirectory()
     const directory = await root.getDirectoryHandle(DIRECTORY, { create: true })
-    const name = 'tt-' + crypto.randomUUID().replaceAll('-', '') + '.part'
+    const name = 'pt-' + crypto.randomUUID().replaceAll('-', '') + '.part'
     // Acquire before creating the entry and hold through the download screen.
     // If the tab crashes, the browser releases the lock for the next visit.
     return await new Promise<TemporaryFile>((resolve, reject) => {
       void navigator.locks
         .request(lockName(name), { ifAvailable: true }, async (lock) => {
-          check(lock, 'Không thể tạo tệp tạm. Hãy thử lại.')
+          check(lock, 'Unable to create a temporary file. Try again.')
           const handle = await directory.getFileHandle(name, { create: true })
           try {
             const stream = await handle.createWritable()
@@ -61,7 +61,7 @@ export async function openTemporaryFile(size: number): Promise<TemporaryFile> {
   } catch (error) {
     if (error instanceof TransferError) throw error
     throw new TransferError(
-      'Không tạo được tệp tạm. Hãy kiểm tra quyền lưu trữ và dung lượng trống.',
+      'Unable to create a temporary file. Check storage permissions and available space.',
     )
   }
 }

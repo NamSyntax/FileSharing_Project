@@ -71,11 +71,14 @@ impl TestServer {
         let code = created["code"].as_str().unwrap();
         assert_eq!(code.len(), 8);
         assert_eq!(created["expiresIn"], 300);
-        b.send(json!({"type":"join", "name":"Điện thoại", "code":format!("{}-{}", &code[..4], &code[4..])})).await;
+        b.send(
+            json!({"type":"join", "name":"Phone", "code":format!("{}-{}", &code[..4], &code[4..])}),
+        )
+        .await;
         let pending = b.recv("pending").await;
         assert_eq!(
             a.recv("request").await,
-            json!({"type":"request", "name":"Điện thoại"})
+            json!({"type":"request", "name":"Phone"})
         );
         assert_ne!(created["token"], pending["token"]);
         (a, b, created, pending)
@@ -119,7 +122,7 @@ async fn approve(a: &mut Browser, b: &mut Browser) {
     assert_eq!(
         a.recv("paired").await,
         json!({
-            "type":"paired", "name":"Điện thoại", "generation":0,
+            "type":"paired", "name":"Phone", "generation":0,
             "iceServers":[{"urls":["stun:stun.example.org:3478"]}]
         })
     );

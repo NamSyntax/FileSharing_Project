@@ -1,9 +1,9 @@
 {
   "id": "/",
-  "name": "Tới Tay",
-  "short_name": "Tới Tay",
-  "description": "Gửi tệp giữa hai thiết bị, biết khi nào bên kia nhận đủ.",
-  "lang": "vi",
+  "name": "PocketTransfer",
+  "short_name": "PocketTransfer",
+  "description": "Send files between devices and get delivery confirmation.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

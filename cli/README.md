@@ -1,52 +1,54 @@
-# Tới Tay CLI
+# PocketTransfer CLI
 
-Gửi một tệp từ terminal sang trình duyệt, nhận theo chiều ngược lại hoặc dùng hai terminal. CLI và web dùng chung máy chủ ghép cặp và giao thức WebRTC `toitay-v1`.
+Send a file between a terminal and a browser, or between two terminals. The CLI and web app share the same signaling server and the `pockettransfer-v1` WebRTC data channel.
 
-## Chạy thử
+## Try it locally
 
-Khởi động [máy chủ của dự án](../README.md) trên `http://127.0.0.1:5000`. Mở terminal khác tại thư mục gốc để gửi tệp `anh.jpg`.
+Start the [PocketTransfer server](../README.md) at `http://127.0.0.1:5000`. In another terminal, build the client from the repository root and choose a file to send.
 
 ```sh
 cargo build --locked --manifest-path cli/Cargo.toml
-./cli/target/debug/toitay send ./anh.jpg
+./cli/target/debug/pockettransfer send ./photo.jpg
 ```
 
-Chia sẻ mã 8 chữ số với người nhận. Khi có yêu cầu, kiểm tra đúng thiết bị rồi nhập `y` hoặc `yes`. Nhấn Enter để từ chối. Tên thiết bị do bên kia tự khai, nên xác nhận với người nhận qua kênh riêng.
+Give the eight-digit code to the recipient. The sender sees an approval prompt when a device joins. Check with the recipient before typing `y` or `yes`. Anyone can choose a device name. Press Enter to decline.
 
-Người nhận có thể nhập mã trên web hoặc dùng CLI. Thay `01234567` bằng mã vừa nhận.
+The recipient can enter the code in the web app or run the CLI with a new output path. Replace `01234567` with the code from the sender.
 
 ```sh
-./cli/target/debug/toitay receive 01234567 ./anh-da-nhan.jpg --max-bytes 52428800
+./cli/target/debug/pockettransfer receive 01234567 ./received.jpg --max-bytes 52428800
 ```
 
-**Lệnh `receive` là thao tác đồng ý nhận.** CLI tự bắt đầu ghi khi người gửi cho phép. Thư mục đích phải tồn tại, tên tệp đích phải mới. `--max-bytes` là tùy chọn, ví dụ trên giới hạn 50 MiB. Nếu bỏ qua, CLI chỉ áp dụng giới hạn số nguyên an toàn của giao thức web. Hãy kiểm tra dung lượng đĩa.
+**Running `receive` accepts the file.** The CLI starts writing after the sender approves. Choose an existing directory and a new filename. The optional `--max-bytes` flag limits the example above to 50 MiB. Without the flag, the only size limit is the web protocol’s maximum safe integer. Check available disk space before accepting a large file.
 
-Để dùng trên hai máy, cùng trỏ tới dịch vụ đang chạy. Thay tên miền ví dụ bằng địa chỉ máy chủ của bạn.
+## Connect two devices
+
+Point both devices at the same server. Replace the example domain with your deployment’s address.
 
 ```sh
-./cli/target/debug/toitay --server https://share.example.org send ./anh.jpg
-./cli/target/debug/toitay --server https://share.example.org receive 01234567 ./anh-da-nhan.jpg
+./cli/target/debug/pockettransfer --server https://share.example.org send ./photo.jpg
+./cli/target/debug/pockettransfer --server https://share.example.org receive 01234567 ./received.jpg
 ```
 
-`--server` nhận origin HTTP hoặc HTTPS. CLI kết nối tới `/ws` bằng WS hoặc WSS và gửi Origin tương ứng. Dùng HTTPS với chứng chỉ tin cậy khi triển khai qua Internet. Cấu hình STUN và TURN ở máy chủ nếu hai đầu ở các mạng khác nhau.
+`--server` takes an HTTP or HTTPS origin. The CLI connects to `/ws` over WS or WSS with the matching Origin header. Use HTTPS with a trusted certificate for internet deployments. Configure STUN and TURN on the server to support peers on different networks.
 
-## Dữ liệu và giới hạn
+## Transfer behavior
 
-- Mã mời có hiệu lực 5 phút. Mỗi phiên truyền một tệp. Cả hai đầu phải online. Bản CLI này chưa nối lại phiên bị gián đoạn, hãy tạo mã mới để gửi lại.
-- CLI gửi từng khối 16 KiB, tối đa 1 MiB chưa xác nhận. Bên nhận xác nhận sau mỗi 128 KiB hoặc khi nhận hết. Thời gian chờ thiết lập WebRTC là 30 giây. Khi chờ phản hồi truyền tệp, CLI dừng sau 90 giây không có dữ liệu, kể cả lúc đợi người nhận bấm chấp nhận.
-- Hai bên tính SHA-256 theo luồng. CLI nhận ghi vào tệp tạm `.toitay-*` cùng thư mục đích, kiểm tra nội dung, đồng bộ xuống đĩa rồi công bố tệp bằng `persist_noclobber`. Tên phía gửi chỉ dùng để hiển thị. CLI dọn tệp tạm khi lỗi hoặc khi nhấn Ctrl+C. Tắt nguồn đột ngột hoặc buộc dừng tiến trình có thể để lại tệp tạm.
-- CLI gửi chỉ báo thành công khi nhận cả `verified` và `complete`. Trình duyệt trả `saved: false` nếu mới sẵn sàng tải xuống. Nếu mất biên nhận cuối, hãy kiểm tra tệp đích trước khi gửi lại.
+- Invitation codes expire after five minutes. Each session carries one file and both devices must stay online. The CLI cannot resume an interrupted transfer. Start again with a new code.
+- The CLI sends 16 KiB frames with up to 1 MiB awaiting acknowledgement. The receiver acknowledges every 128 KiB and at the end of the file. WebRTC setup times out after 30 seconds. The CLI allows 90 seconds for a transfer response, including the initial acceptance in a browser.
+- Both endpoints compute SHA-256 incrementally. The receiving CLI writes to a temporary file named `.pockettransfer-*` in the destination directory. After verification it syncs the file to disk and calls `persist_noclobber` to prevent overwrites. The sender’s filename is for display only. Errors and Ctrl+C trigger cleanup. A power loss or forced termination can leave a temporary file behind.
+- The sender reports success after both `verified` and `complete` arrive. A browser returns `saved: false` when a verified file is ready to download but saving remains unconfirmed. If the final receipt is lost, check the destination before sending again.
 
-## Kiểm thử
+## Tests
 
-Chạy kiểm thử Rust từ thư mục gốc.
+Run the Rust checks from the repository root.
 
 ```sh
 cargo test --locked --manifest-path cli/Cargo.toml
 cargo clippy --locked --manifest-path cli/Cargo.toml --all-targets -- -D warnings
 ```
 
-Để thử hai chiều với trình duyệt, cài các phụ thuộc của web và trình duyệt Playwright. Bài kiểm thử tự mở máy chủ cục bộ trên cổng trống, truyền 2 MiB + 17 byte với tên tệp tiếng Việt và so sánh từng byte. Các lệnh sau dùng thư mục `target` mặc định của Cargo.
+The browser test starts a local server on an available port. It sends 2 MiB plus 17 bytes under a UTF-8 filename in each direction and compares every byte. The test expects Cargo’s default `target` directories for the server and CLI.
 
 ```sh
 pnpm --dir web install --frozen-lockfile

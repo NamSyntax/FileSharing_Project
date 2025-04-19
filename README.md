@@ -1,61 +1,96 @@
-# Tới Tay
+<h1 align="center">PocketTransfer</h1>
 
-Chuyển một tệp giữa hai thiết bị đang online. Không cần tài khoản. Người gửi chỉ thấy **Bên kia đã nhận đủ** sau khi thiết bị nhận kiểm tra nội dung và phản hồi.
+<p align="center">
+  Send a file between two devices and know when it arrives.<br>
+  Browser or CLI. No account required.
+</p>
 
-## Dùng thử
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#command-line">CLI</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="docs/deploy.md">Deploy</a>
+</p>
 
-Với Docker Compose, chạy từ thư mục gốc.
+![PocketTransfer's desktop home screen and the verified receipt on a mobile screen](docs/assets/pockettransfer.png)
+
+PocketTransfer is a self-hosted file transfer app. Each invitation connects one sender and one recipient for a single file. Both devices stay online during the transfer. The server keeps no copy for later download.
+
+## Quick start
+
+From the repository root, start PocketTransfer with Docker Compose.
 
 ```sh
 docker compose up --build
 ```
 
-Nếu đã có Rust, Node.js 24, pnpm 11 và Make, có thể chạy trực tiếp. Dự án đã được thử với Rust 1.101 và pnpm 11.25.
+Or run `make run` with Rust, Node.js 24, pnpm 11 and Make installed. If you have the [Linux archive](docs/deploy.md#linux-package), run `./pockettransfer-server` from the extracted directory.
 
-```sh
-make run
-```
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in two tabs to try a transfer.
 
-Mở [127.0.0.1:5000](http://127.0.0.1:5000) trong hai tab để thử. Bản Linux đóng gói sẵn chạy bằng `./toitay-server` từ thư mục đã giải nén. Để dùng hai máy khác nhau, xem [LAN và HTTPS](docs/deploy.md).
+1. **Choose a file.** In the first tab, select **Send file**, drop a file onto the page or paste an image.
+2. **Pair the tabs.** In the second tab, select **Enter code**, type the eight digits shown in the first tab and select **Connect**. The code expires after five minutes.
+3. **Approve the transfer.** Check the device name and select **Allow** in the first tab. In the second, review the filename and size, then select **Receive file**.
+4. **Keep both tabs open** until the sender sees **Delivery confirmed**. If the recipient sees **Save file**, select it and wait for the download to finish before selecting **Done**.
 
-1. Chọn **Gửi tệp** hoặc kéo một tệp vào trang. Có thể dán ảnh từ clipboard.
-2. Trên máy nhận, quét QR, mở liên kết mời hoặc nhập mã 8 số. Chọn **Kết nối**. Mã có hiệu lực 5 phút.
-3. Người gửi kiểm tra đúng yêu cầu rồi chọn **Cho phép**. Người nhận xem tên và kích thước trước khi chọn **Nhận tệp**.
-4. Giữ hai tab mở đến khi có xác nhận. Nếu có nút **Lưu tệp**, hãy tải xong trước khi bấm **Xong**.
+**Using a phone or another computer?** Open the same [network address](docs/deploy.md#local-network) on both devices. You can then scan the QR code or open the invitation link instead of typing the code. A link to `127.0.0.1` only works on the device that created it.
 
-Mỗi phiên dành cho một tệp và một người nhận. Liên kết là lời mời trực tuyến. Máy chủ không có bản sao để tải sau. Trên trình duyệt hỗ trợ, có thể cài trang lên màn hình chính.
+## Command line
 
-### Gửi từ terminal
+With the server running, build the CLI and send a file from the repository root.
 
 ```sh
 make cli
-./cli/target/debug/toitay send ./video.mp4
-./cli/target/debug/toitay receive 01234567 ./ban-sao.mp4
+./cli/target/debug/pockettransfer send ./photo.jpg
 ```
 
-Hai lệnh minh họa hai đầu riêng biệt. Thay mã mẫu bằng mã đang hiển thị. Trong gói Linux, dùng `./bin/toitay`. [CLI](cli/README.md) dùng chung giao thức với web, từ chối ghi đè và cần tạo phiên mới nếu mất kết nối.
+Enter the code in a browser, or use a second terminal to receive the file. Replace the sample code with the one printed by the sender, then approve the request in the first terminal.
 
-## Tệp đi đâu?
+```sh
+./cli/target/debug/pockettransfer receive 01234567 ./received.jpg
+```
 
-- Rust và Axum quản lý phiên qua WebSocket. Nội dung, tên tệp và biên nhận đi qua WebRTC DataChannel. Khi cần, TURN chuyển tiếp lưu lượng đã mã hóa. Trên kết nối trực tiếp, phía bên kia có thể biết IP của bạn.
-- Hai trình duyệt có thể nối lại sau gián đoạn ngắn trong cùng phiên. Máy chủ giữ chỗ cho thiết bị mất kết nối tối đa 90 giây. Tải lại trang, đóng tab hay khởi động lại máy chủ sẽ làm mất khả năng nối lại.
-- Nếu trình duyệt hỗ trợ chọn nơi lưu, tệp được ghi dần. Nếu thiếu hộp thoại này, tệp tối đa 32 MiB dùng bộ nhớ. Tệp lớn hơn cần vùng lưu tạm riêng của trình duyệt (OPFS), Web Locks và đủ dung lượng. Khi thiếu các điều kiện đó, ứng dụng báo giới hạn trước khi truyền.
-- **Đã nhận đủ** xác nhận đúng nội dung theo SHA-256. **Đã lưu** chỉ xuất hiện sau khi đóng luồng ghi thành công tại nơi người dùng chọn. Tên thiết bị do bên kia cung cấp. Hãy xác nhận đúng người qua kênh riêng khi gửi dữ liệu nhạy cảm.
+The CLI never overwrites an existing file. The Linux archive includes the same client at `./bin/pockettransfer`. See the [CLI guide](cli/README.md) for remote servers, size limits and error handling.
 
-## Phát triển
+## Architecture
 
-| Lệnh | Công việc |
-|---|---|
-| `make web server cli` | Build giao diện và hai chương trình Rust |
-| `make check test` | Kiểm tra định dạng, kiểu, Clippy và kiểm thử từng module |
-| `make browsers` | Cài Chromium và Firefox cho Playwright |
-| `make e2e` | Hai trình duyệt, mất kết nối, lưu tệp, truyền hai chiều với CLI |
-| `make large` | Gửi 1 GiB trên Firefox với bộ chọn tệp thay bằng handle OPFS thật |
-| `make turn` | Kiểm tra qua coturn cục bộ trên Linux, cần nạp trước image trong [hướng dẫn](docs/deploy.md) |
-| `make package` | Tạo `target/toitay.tar.gz` và checksum trên Linux |
+![Both clients use WebSocket to negotiate through a Rust server. The file and its receipt travel over WebRTC, directly or through an optional TURN relay.](docs/assets/architecture.svg)
 
-Khi sửa UI, chạy `make web` một lần, mở `cargo run --locked` và `pnpm --dir web dev` ở hai terminal. Vite chuyển tiếp WebSocket tới Rust trên cổng 5000. Chạy lệnh trong môi trường không có `PUBLIC_ORIGIN` của production.
+[Editable Excalidraw diagram](docs/assets/architecture.excalidraw) · [Protocol specification](docs/protocol.md) · [Design notes](docs/design.md)
 
-- [Giao thức, giới hạn và trạng thái](docs/protocol.md)
-- [Triển khai, cấu hình và kiểm thử mạng](docs/deploy.md)
-- [Đồ án Socket.IO ban đầu](https://github.com/NamSyntax/FileSharing_Project/tree/a87597a768738dcb90a2344de506e8ea7c2b73d0) · [Nghiên cứu trước khi viết lại](docs/dinh-huong-v2.md)
+**Pairing.** The Rust server uses Axum and Tokio to manage short-lived rooms in memory. It validates the invitation and forwards connection details over WebSocket after the sender approves the request.
+
+**Transfer.** The TypeScript web app and Rust CLI exchange file details, bytes and receipts over an encrypted WebRTC data channel. A configured TURN relay can forward encrypted packets when the devices cannot connect directly.
+
+**Verification.** Both devices compute SHA-256 as the file moves. The sender sees **Delivery confirmed** only after the recipient verifies the contents and returns a completion receipt. **File saved** means the receiving browser also finished writing to the chosen destination.
+
+## Practical limits
+
+| Situation | What to expect |
+| --- | --- |
+| The connection drops | Two open browser tabs can resume a paired session after a short interruption. The server reserves a disconnected device’s place for 90 seconds. Reloading the page, restarting the server or using the CLI requires a new transfer. |
+| A browser has no save picker | Files up to 32 MiB stay in memory until download. Larger files require browser-managed temporary storage, Web Locks and enough free space. |
+| Devices are on different networks | Configure [HTTPS and WebSockets](docs/deploy.md#https-and-websockets) and [STUN and TURN](docs/deploy.md#stun-and-turn). The default setup uses no external connection services. |
+| The file is sensitive | Verify the recipient through a trusted channel. Device names are self-reported, and a direct connection can reveal your IP address to the other device. |
+
+## Development
+
+The build uses Rust 1.101, Node.js 24 and pnpm 11.25. Run the following commands from the repository root.
+
+| Command | Purpose |
+| --- | --- |
+| `make web server cli` | Build the web app, signaling server and command-line client |
+| `make check test` | Run formatting, Clippy, type checks and unit tests |
+| `make browsers` | Install Chromium and Firefox for Playwright |
+| `make e2e` | Test browser transfers, reconnection and CLI interoperability |
+| `make turn` | Exercise an [authenticated local TURN relay](docs/deploy.md#local-relay-test) on Linux |
+| `make large` | Stream and verify a 1 GiB file in Firefox |
+| `make package` | Create `target/pockettransfer.tar.gz` and its SHA-256 checksum on Linux |
+
+For live UI updates, run `make web` once, then start `cargo run --locked` and `pnpm --dir web dev` in separate terminals. Open the URL printed by Vite. It forwards WebSocket traffic to the Rust server on port 5000. Leave `PUBLIC_ORIGIN` unset for local development.
+
+## Project history
+
+PocketTransfer began in 2023 as a university course project for **Computer Networks**. The [original implementation](https://github.com/NamSyntax/FileSharing_Project/tree/a87597a768738dcb90a2344de506e8ea7c2b73d0) used Node.js and Socket.IO. The current version keeps the original two-device workflow and adds explicit approval, streaming and verified delivery.
+
+**Author** &nbsp; [NamSyntax](https://github.com/NamSyntax) &nbsp;·&nbsp; [namsyntax@gmail.com](mailto:namsyntax@gmail.com)

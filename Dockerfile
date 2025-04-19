@@ -15,9 +15,9 @@ RUN cargo build --release --locked
 
 FROM docker.io/library/debian:bookworm-slim
 WORKDIR /app
-COPY --from=server /src/target/release/toitay /app/toitay
+COPY --from=server /src/target/release/pockettransfer-server /app/pockettransfer-server
 COPY --from=client /src/web/dist /app/web/dist
 ENV BIND=0.0.0.0:5000
 EXPOSE 5000
 USER 65532:65532
-ENTRYPOINT ["/app/toitay"]
+ENTRYPOINT ["/app/pockettransfer-server"]

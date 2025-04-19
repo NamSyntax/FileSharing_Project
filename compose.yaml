@@ -1,6 +1,6 @@
 services:
-  toitay:
-    image: toitay:local
+  pockettransfer:
+    image: pockettransfer:local
     build:
       context: .
       args:

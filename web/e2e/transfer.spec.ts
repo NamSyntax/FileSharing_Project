@@ -18,7 +18,7 @@ async function join(receiver: Page, code: string) {
   await receiver.goto('/#' + code)
   await expect(receiver.locator('#code')).toHaveValue(code)
   expect(new URL(receiver.url()).hash).toBe('')
-  await receiver.getByRole('button', { name: 'Kết nối' }).click()
+  await receiver.getByRole('button', { name: 'Connect' }).click()
 }
 
 async function pair(sender: Page, receiver: Page, data: Buffer) {
@@ -43,6 +43,27 @@ function useBlob(receiver: Page) {
   })
 }
 
+test('keeps pairing accessible on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page).toHaveTitle(/PocketTransfer/)
+  await expect(page.getByRole('heading', { name: 'Share a file.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send file' })).toBeInViewport()
+  const enter = page.getByRole('button', { name: 'Enter code' })
+  await expect(enter).toBeInViewport()
+  await enter.click()
+  const input = page.getByRole('textbox', { name: 'Enter code' })
+  await expect(input).toBeFocused()
+  await input.fill('0123')
+  await input.press('Enter')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toHaveText('Enter all 8 digits.')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await input.press('Escape')
+  await expect(enter).toBeVisible()
+})
+
 for (const length of [0, 16385]) {
   test(
     'transfers ' + length + ' bytes with explicit acceptance and a verified receipt',
@@ -52,9 +73,9 @@ for (const length of [0, 16385]) {
       const data = randomBytes(length)
       await pair(page, receiver, data)
       await receiver.locator('#accept').click()
-      await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
+      await expect(page.locator('#receipt')).toHaveText('Delivery confirmed')
       await page.locator('#finish').click()
-      await expect(receiver.locator('#receipt')).toHaveText('Đã nhận đủ')
+      await expect(receiver.locator('#receipt')).toHaveText('File received')
       expect((await download(receiver)).equals(data)).toBe(true)
       await receiver.locator('#finish').click()
       await expect(receiver.locator('#download')).not.toHaveAttribute('href', /.+/)
@@ -90,7 +111,7 @@ test('preserves the verified prefix across a dropped signaling socket', async ({
   const payload = randomBytes(3 * 1024 * 1024 + 99)
   await pair(page, receiver, payload)
   await receiver.locator('#accept').click()
-  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ', { timeout: 40_000 })
+  await expect(page.locator('#receipt')).toHaveText('Delivery confirmed', { timeout: 40_000 })
   const offsets = await receiver.evaluate(() => Reflect.get(window, 'offsets') as number[])
   expect(offsets[0]).toBe(0)
   expect(offsets[1]).toBeGreaterThanOrEqual(512 * 1024)
@@ -113,8 +134,8 @@ test('uses a real file stream and closes the output before reporting saved', asy
   const payload = randomBytes(270001)
   await pair(page, receiver, payload)
   await receiver.locator('#accept').click()
-  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
-  await expect(receiver.locator('#receipt')).toHaveText('Đã lưu')
+  await expect(page.locator('#receipt')).toHaveText('Delivery confirmed')
+  await expect(receiver.locator('#receipt')).toHaveText('File saved')
   await expect(receiver.locator('#download')).toBeHidden()
   const saved = await receiver.evaluate(async () => {
     const dir = await navigator.storage.getDirectory()
@@ -129,7 +150,9 @@ test('rejects invalid codes and protects a pending receiver', async ({ page, con
   await page.locator('#enter').click()
   await page.locator('#code').fill('0000 0000')
   await page.locator('#code').press('Enter')
-  await expect(page.locator('#code-error')).toContainText('Mã không đúng')
+  await expect(page.locator('#code-error')).toContainText(
+    'This code is invalid or has expired. Check the code on the sending device.',
+  )
   const sender = await context.newPage()
   const code = await invite(sender, randomBytes(55))
   await page.locator('#code').fill(code)
@@ -137,9 +160,11 @@ test('rejects invalid codes and protects a pending receiver', async ({ page, con
   await expect(sender.locator('#request')).toBeVisible()
   const third = await context.newPage()
   await join(third, code)
-  await expect(third.locator('#code-error')).toContainText('Mã không đúng')
+  await expect(third.locator('#code-error')).toContainText(
+    'This code is invalid or has expired. Check the code on the sending device.',
+  )
   await sender.locator('#request [data-reject]').click()
-  await expect(page.locator('#reason')).toContainText('từ chối')
+  await expect(page.locator('#reason')).toContainText('The other device declined the request.')
   await expect(sender.locator('#home')).toBeVisible()
 })
 
@@ -158,7 +183,7 @@ test('finishing on the receiver does not drop a delayed receipt', async ({ page,
   await receiver.locator('#accept').click()
   await receiver.locator('#finish').click()
   await expect(receiver.locator('#home')).toBeVisible()
-  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
+  await expect(page.locator('#receipt')).toHaveText('Delivery confirmed')
 })
 
 test('both peers resume from the same negotiation after losing their sockets', async ({
@@ -182,7 +207,7 @@ test('both peers resume from the same negotiation after losing their sockets', a
   )
   await expect(receiver.locator('#accept')).toBeHidden()
   await receiver.locator('#accept').click()
-  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
+  await expect(page.locator('#receipt')).toHaveText('Delivery confirmed')
   expect((await download(receiver)).equals(data)).toBe(true)
 })
 
@@ -203,13 +228,13 @@ test('a large download survives cleanup in other tabs and is removed after Done'
   await expect(code).toHaveText(/^\d{4} \d{4}$/)
   await join(receiver, (await code.innerText()).replace(' ', ''))
   await page.locator('#approve').click()
-  await expect(receiver.locator('#offer-info')).toContainText('bản tạm')
+  await expect(receiver.locator('#offer-info')).toContainText('temporary copy')
   await receiver.locator('#accept').click()
-  await expect(page.locator('#receipt')).toHaveText('Bên kia đã nhận đủ', { timeout: 90_000 })
+  await expect(page.locator('#receipt')).toHaveText('Delivery confirmed', { timeout: 90_000 })
   const count = () =>
     receiver.evaluate(async () => {
       const root = await navigator.storage.getDirectory()
-      const dir = await root.getDirectoryHandle('toitay-receive-v1')
+      const dir = await root.getDirectoryHandle('pockettransfer-receive-v1')
       let n = 0
       for await (const file of dir.values()) if (file.kind === 'file') n++
       return n

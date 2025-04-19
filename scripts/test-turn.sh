@@ -13,7 +13,7 @@ if ! command -v "$runtime" >/dev/null; then runtime=docker; fi
   echo "Install Podman or Docker, then run: $runtime pull $image" >&2
   exit 1
 }
-if [[ ! -x target/debug/toitay || ! -f web/dist/index.html || ! -x web/node_modules/.bin/playwright ]]; then
+if [[ ! -x target/debug/pockettransfer-server || ! -f web/dist/index.html || ! -x web/node_modules/.bin/playwright ]]; then
   echo 'Build the Rust server and web client before running this test.' >&2
   exit 1
 fi
@@ -55,7 +55,7 @@ container=$(TURN_SECRET="$secret" "$runtime" run --rm -d --pull=never --network=
 base=http://127.0.0.1:5319
 BIND=127.0.0.1:5319 PUBLIC_ORIGIN="$base" WEB_ROOT=web/dist TRUSTED_PROXY='' \
   STUN_URLS='' TURN_URLS='turn:127.0.0.1:34789?transport=udp' TURN_SECRET="$secret" \
-  target/debug/toitay &
+  target/debug/pockettransfer-server &
 server=$!
 unset secret
 curl --noproxy '*' --retry 5 --retry-connrefused --retry-delay 1 -fsS "$base/healthz" >/dev/null

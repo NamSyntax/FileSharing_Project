@@ -1,52 +1,89 @@
-# Giao thức Tới Tay v1
+# PocketTransfer protocol v1
 
-Mỗi phiên chuyển một tệp giữa hai thiết bị. Hai kết nối có nhiệm vụ riêng. Máy chủ biết cách ghép hai đầu. Các client tự xử lý tệp. Xem [máy chủ](../src/rooms.rs), [điều phối trên web](../web/src/session/connection.ts), [truyền trên web](../web/src/transfer/index.ts) và [truyền trên CLI](../cli/src/transfer.rs).
+One session transfers one file from one sender to one receiver. Both devices stay online. A WebSocket connects each device to the signaling server for pairing and WebRTC negotiation. The devices exchange file details, bytes, and receipts over a WebRTC data channel, directly or through a TURN relay.
 
-## Ghép hai thiết bị
+The signaling server keeps room state in memory. It has no file upload endpoint or offline delivery queue. See [Deploy PocketTransfer](deploy.md) for network configuration and the [CLI guide](../cli/README.md) for terminal commands.
 
-Mở WebSocket cùng origin tại `/ws` và truyền JSON dạng text. Kích thước tối đa 32 KiB mỗi thông điệp. Không có trường đích do bên gửi chọn. Server xác định đích dựa trên socket đã được duyệt.
+## Pairing
 
-| Client gửi | Server trả về |
-|---|---|
-| `create {name}` | `created {code, expiresIn, token}` |
-| `join {name, code}` | Người nhận nhận `pending {token}`, người gửi nhận `request {name}` |
-| Người gửi `approve` | Cả hai nhận `paired {name, iceServers, generation}`. Tên là tên đầu kia. |
-| Người gửi `reject` trước khi duyệt hoặc một bên `leave` | Hai bên nhận `ended {reason}`, phiên bị xóa |
-| `signal {generation, data}` | Đầu kia nhận `signal {data}` với SDP hoặc ICE |
-| `resume {token}` | Xác nhận quyền của socket mới, trả `paired` cho hai bên hoặc `away` nếu đang chờ đầu kia |
+Open `/ws` on the application origin using `ws` or `wss`. The upgrade request must include the matching HTTP or HTTPS `Origin`. Send one JSON object per WebSocket text message. The server limits incoming frames and messages to 32 KiB.
 
-Ví dụ thông điệp thực tế trên dây.
+Each message has a `type` field. The other fields sit alongside it. Keep invitation codes as strings so leading zeros survive.
 
 ```json
-{"type":"join","code":"01234567","name":"Máy Mac"}
+{"type":"join","code":"01234567","name":"Mac"}
 ```
 
-Server sinh mã số ngẫu nhiên, giữ số 0 ở đầu. Khi đã có một yêu cầu, người thứ ba không thể tham gia. Hạn 5 phút tính từ khi tạo, bao gồm thời gian chờ duyệt. Sau khi duyệt, phiên có hạn 24 giờ. Mất kết nối trước khi duyệt sẽ đóng phiên. Mỗi thiết bị được cấp token 32 byte riêng, không nằm trên URL, QR hay localStorage.
+| Client command | Server response |
+| --- | --- |
+| Sender sends `create` with `name` | The sender receives `created` with `code`, `expiresIn` in seconds, and `token`. |
+| Receiver sends `join` with `name` and `code` | The receiver gets `pending` with its own `token`. The sender gets `request` with the receiver’s `name`. |
+| Sender sends `approve` | Both devices receive `paired` with the other device’s `name`, an `iceServers` array, and a `generation` number. |
+| Either device sends `signal` with `generation` and `data` | The other device receives `signal` with `data` for the current negotiation. The server selects the destination from the approved pair. |
+| A returning device sends `resume` with its `token` | The new socket takes over that role. The server sends `paired` to both devices when both are online, or `away` to the device waiting for its peer. |
+| Sender sends `reject` before approval, or either device sends `leave` | The server sends `ended` with a `reason` to connected participants and removes the room. |
 
-Khi đứt kết nối, bên còn lại nhận `away`. Web thử lại với thời gian chờ tăng dần. Sau khi duyệt, máy chủ cho phép giành lại đúng vai trò trong 90 giây bằng token của vai trò đó. Mỗi lần nối lại tăng `generation`. Thông điệp báo hiệu cũ bị bỏ qua, kể cả khi cả hai máy đổi mạng cùng lúc. Lượt đầu mặc định là 0. CLI hiện chỉ hỗ trợ lượt đầu. Người gửi luôn tạo SDP offer. Không ghi token, SDP hay ICE vào log.
+An eight-digit code expires five minutes after creation. The sender must approve within that window. A pending receiver occupies the only receiver slot. A second join returns `error` with `code` set to `invalid_code`, as does an unknown or expired code. A disconnect before approval ends the room.
 
-## Truyền tệp
+Approval starts a 24-hour session limit. The sender creates the SDP offer and the receiver answers. Each `signal.data` object carries either `description` or `candidate`. Queue early ICE candidates until the remote description is set.
 
-Dùng một DataChannel tên `toitay-v1`, tin cậy và có thứ tự. JSON điều khiển tối đa 4 KiB, có `v=1`, `id` gồm 32 ký tự hex thường, và `kind` như dưới đây. Một kênh chỉ phục vụ một ID. Khối nhị phân chỉ chứa byte tệp. Thứ tự của kênh và vị trí bắt đầu đã thỏa thuận xác định vị trí của mỗi khối.
+## File transfer
 
-```text
-Gửi                                               Nhận
-     ── offer {name, size, frame} ────────────────▶
-     ◀──────────────────────────── ready {offset} ──
-     ── binary × n ──────────────────────────────▶
-     ◀────────────────────────────── ack {offset} ──
-     ── finish {digest} ─────────────────────────▶
-     ◀───────────────────────── verified {digest} ──
-     ◀────────────────────────── complete {saved} ──
+The sender opens one reliable, ordered data channel labeled `pockettransfer-v1`. Leave both retransmission limits unset. Each text message is a JSON control object of at most 4 KiB. It includes `v` set to `1`, a random transfer `id` of 32 lowercase hexadecimal digits, and a `kind`. Use the same ID for the entire transfer, including reconnects.
+
+```json
+{"v":1,"id":"034aaf058de44243bcfa669038817e62","kind":"offer","name":"report.pdf","size":16385,"frame":16384}
 ```
 
-- Chỉ gửi byte khi có `ready`. `offset` là số byte liên tục đã xử lý. Khối thường dài 16 KiB hoặc nhỏ hơn nếu cần để tôn trọng giới hạn SCTP. Chỉ khối cuối có thể ngắn. Tệp rỗng đi thẳng tới `finish`.
-- Tối đa 1 MiB chưa có xác nhận. Bên nhận cập nhật SHA-256 và ghi theo thứ tự, phản hồi mỗi 128 KiB hoặc khi hết tệp. Trên web, dừng đọc khi hàng đợi DataChannel đạt 512 KiB và tiếp tục khi giảm về 256 KiB. Bộ nhớ nội bộ trình duyệt và hệ điều hành nằm ngoài các giới hạn này.
-- Khi thay kênh, lặp lại `offer` cùng ID, tên và kích thước. Đợi thao tác ghi đang thực hiện xong, bỏ các khối chưa bắt đầu ghi và dùng `ready` với vị trí đã xử lý. Bên gửi chỉ băm phần chưa từng băm. Nếu mất biên nhận cuối, bên nhận gửi lại hai biên nhận. Nối lại không tồn tại qua lần tải lại trang.
-- `digest` là SHA-256 dạng hex thường. Sai kích thước, thứ tự, ID hoặc hash sẽ hủy luồng ghi. Một đầu có thể ngắt bằng `cancel` hoặc `error`. Web dừng nếu đang truyền mà không có tiến độ trong 90 giây. Người gửi chỉ thấy thành công sau `verified` khớp và `complete`.
-- `saved=true` chỉ sau khi đã đóng tệp đích thành công. Nếu còn phải bấm **Lưu tệp**, kể cả OPFS, trả `saved=false`. Web giữ URL cục bộ tới khi người dùng bấm **Xong**. Tránh đóng hoặc hủy trong lúc trình duyệt đang tải bản sao xuống.
-- OPFS dùng tên ngẫu nhiên trong thư mục riêng `toitay-receive-v1`. Web Locks bảo vệ bản tạm khỏi tab khác. Thoát đột ngột có thể để lại dữ liệu. Lần mở sau ứng dụng thử xóa các bản tạm không còn khóa. Nếu dùng máy mượn, xóa dữ liệu trang và tệp đã tải khi dùng xong.
+| Direction | Message | Meaning |
+| --- | --- | --- |
+| Sender to receiver | `offer` with `name`, `size`, `frame` | Describe the file and the proposed binary message size in bytes. |
+| Receiver to sender | `ready` with `offset` | The receiver accepted the file and prepared the output. Start at this byte position. |
+| Sender to receiver | Binary messages | Send consecutive raw file bytes without an application header. |
+| Receiver to sender | `ack` with `offset` | The receiver has processed all bytes before this position. |
+| Sender to receiver | `finish` with `digest` | The sender has queued the final byte and computed SHA-256 over the entire file. |
+| Receiver to sender | `verified` with `digest` | The receiver checked the byte count and matched its own SHA-256 digest against the sender’s. |
+| Receiver to sender | `complete` with `saved` | The receiver reports whether it has saved the verified file to the chosen destination. |
 
-## Ranh giới tin cậy
+The sender waits for `ready` before sending file bytes. In the example above, a fresh transfer starts at offset zero and sends a 16,384-byte message followed by a one-byte message. An empty file goes straight from `ready` to `finish`, with the SHA-256 digest of empty input.
 
-DataChannel sử dụng DTLS, kể cả qua TURN. SHA-256 kiểm tra dữ liệu nhận so với nội dung bên gửi đã băm. Bên nhận có thể tự khai tên và trạng thái lưu. Không dùng biên nhận để chứng minh danh tính hoặc làm bằng chứng pháp lý. Mô hình này tin cậy mã JavaScript được phục vụ, dịch vụ báo hiệu và hai thiết bị. Xem [RFC 8827](https://www.rfc-editor.org/rfc/rfc8827.html#section-4.3).
+### Framing and flow control
+
+- Sizes and offsets are nonnegative integers up to `2^53 - 1`. Treat `name` as a suggested filename. Reject blank names, `.`, `..`, path separators, ASCII controls, Unicode characters in `U+202A–U+202E` or `U+2066–U+2069`, and names longer than 255 UTF-16 code units.
+- The sender chooses a frame size between 1 KiB and 16 KiB. The web client uses the smaller of 16 KiB and the negotiated SCTP message limit when finite and positive. The CLI sends 16 KiB frames. Only the final frame may be shorter.
+- Keep at most 1 MiB of payload ahead of the last acknowledged offset. Acknowledge after at least 128 KiB of new data and at the end of a nonempty file. The last `ack` can cross `finish` in transit. An acknowledgment records progress through the output stream. It makes no guarantee about durable storage.
+- The web sender also pauses reads when the data channel’s `bufferedAmount` reaches 512 KiB. A low-buffer event at 256 KiB allows the sender to resume. These thresholds bound application work in flight. Browser and operating system buffers add their own memory costs.
+
+### Verification and storage
+
+Both endpoints compute SHA-256 incrementally and encode the digest as 64 lowercase hexadecimal digits. Invalid framing, an unexpected transfer ID, or a digest mismatch stops the transfer. Either peer can signal `cancel` or `error`. The sender reports success only after a matching `verified` followed by `complete`.
+
+| Receiver | Output handling | Final receipt |
+| --- | --- | --- |
+| Browser with a save picker | Write to the selected destination and close the stream after verification. | `saved: true` after close succeeds |
+| Browser without a picker, up to 32 MiB | Keep a bounded in-memory Blob and offer a download. | `saved: false` |
+| Browser without a picker, above 32 MiB | Check the browser quota, then stream to a temporary file in the origin private file system (OPFS). This requires writable OPFS and Web Locks. | `saved: false` |
+| CLI | Write to a temporary file in the destination directory, sync it, and publish the verified file without overwriting an existing path. | `saved: true` after publication |
+
+For `saved: false`, the browser provides a local download URL. Select **Save file** and wait for the download to finish before selecting **Done** or closing the tab. The sender cannot tell whether the user completed this step. A browser that cannot provide any of the listed storage options declines to start the transfer.
+
+Temporary browser files use random names in `pockettransfer-receive-v1`. Each file has its own exclusive Web Lock through the download step. On cancellation or dismissal, the app releases the output and attempts to remove the temporary copy. After an abrupt exit, the next visit checks only generated file names in that directory and skips entries locked by active tabs.
+
+## Reconnection
+
+Only browser-to-browser transfers can resume, and both original tabs must remain open. Reloading either tab loses its in-memory token, file state, and running hash. If either endpoint uses the CLI, start a new session after interruption.
+
+1. After approval, the server sends `away` to the remaining peer when a socket disconnects. The disconnected peer has 90 seconds to reclaim its role using the private 32-byte token issued in `created` or `pending`. The browser retries with increasing delays. The token never appears in a QR code, invite URL, or local storage.
+2. Each successful `resume` increments `generation`. The server drops signals for older generations. The initial generation is zero, which is also the default when a client omits the field. The CLI uses that initial generation only.
+3. On a new channel, repeat the file offer with the original ID, filename, and size. The receiver finishes any write already in progress and discards queued writes that never began. Its new `ready.offset` is the length of the contiguous prefix it retained.
+4. The sender starts at that offset and hashes only bytes beyond its previous hash position. The frame size may change. If the receiver already finished, it replays `verified` and `complete` without requesting more bytes.
+
+The browser watches for 90 seconds without progress during an active transfer or verification. It pauses this check while reconnecting. The CLI allows 30 seconds for WebRTC setup and 90 seconds for a transfer response, including initial acceptance by a browser.
+
+## Trust and privacy
+
+WebRTC carries SCTP over DTLS, including when TURN relays the traffic. RFC 8831, section 5 describes this transport. The signaling server handles device labels, room credentials, and network negotiation details. File metadata and content travel over the data channel.
+
+A matching digest checks the received bytes against the sender’s input. Device labels and save receipts are claims made by the other endpoint. Verify the pairing request with the intended recipient before approving it. The protocol relies on both endpoints, the served web application, and the signaling service. Keep invitation codes, tokens, SDP, and ICE candidates out of logs.
+
+The reference implementations are in `src/rooms.rs`, `web/src/session/`, `web/src/transfer/`, `cli/src/session.rs`, and `cli/src/transfer.rs`.

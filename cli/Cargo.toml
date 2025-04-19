@@ -1,13 +1,14 @@
 [package]
-name = "toitay-cli"
+name = "pockettransfer-cli"
 version = "0.1.0"
 edition = "2024"
 publish = false
+authors = ["NamSyntax <namsyntax@gmail.com>"]
 license = "ISC"
-description = "Native Tới Tay file transfer client"
+description = "Native PocketTransfer file transfer client"
 
 [[bin]]
-name = "toitay"
+name = "pockettransfer"
 path = "src/main.rs"
 
 [dependencies]

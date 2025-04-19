@@ -47,8 +47,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         with:
-          name: toitay-linux-x86_64
-          path: target/toitay.tar.gz*
+          name: pockettransfer-linux-x86_64
+          path: target/pockettransfer.tar.gz*
           if-no-files-found: error
   image:
     runs-on: ubuntu-24.04
@@ -62,4 +62,4 @@ jobs:
           trap 'docker compose down' EXIT
           docker compose up -d --build
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/healthz
-          curl -fsS http://127.0.0.1:5000/ | grep -q 'Tới Tay'
+          curl -fsS http://127.0.0.1:5000/ | grep -q 'PocketTransfer'

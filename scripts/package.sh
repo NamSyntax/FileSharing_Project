@@ -5,12 +5,13 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/web" "$stage/bin"
 cp -R web/dist "$stage/web/"
-cp target/release/toitay "$stage/toitay-server"
-cp cli/target/release/toitay "$stage/bin/toitay"
+cp target/release/pockettransfer-server "$stage/pockettransfer-server"
+cp cli/target/release/pockettransfer "$stage/bin/pockettransfer"
 cp README.md "$stage/"
 mkdir -p "$stage/cli" "$stage/docs"
 cp cli/README.md "$stage/cli/"
-cp docs/protocol.md docs/deploy.md docs/dinh-huong-v2.md "$stage/docs/"
-tar czf target/toitay.tar.gz -C "$stage" .
+cp docs/protocol.md docs/deploy.md docs/design.md "$stage/docs/"
+cp -R docs/assets docs/lab "$stage/docs/"
+tar czf target/pockettransfer.tar.gz -C "$stage" .
 cd target
-sha256sum toitay.tar.gz > toitay.tar.gz.sha256
+sha256sum pockettransfer.tar.gz > pockettransfer.tar.gz.sha256
