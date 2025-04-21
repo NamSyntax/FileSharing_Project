@@ -1,6 +1,6 @@
 # PocketTransfer design notes
 
-PocketTransfer started as a **Computer Networks** course project in 2023. The [original app](https://github.com/NamSyntax/FileSharing_Project/tree/a87597a768738dcb90a2344de506e8ea7c2b73d0) paired two browser tabs through a Node.js server and relayed file chunks over Socket.IO. Its simplest interaction still works well. One person chooses a file and the other enters a short code.
+PocketTransfer started as a **Computer Networks** course project in 2023. The [original app](https://github.com/NamSyntax/PocketTransfer/tree/a87597a768738dcb90a2344de506e8ea7c2b73d0) paired two browser tabs through a Node.js server and relayed file chunks over Socket.IO. Its simplest interaction still works well. One person chooses a file and the other enters a short code.
 
 The main design question was how to tell the sender that the other device had actually received the file.
 

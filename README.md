@@ -18,9 +18,11 @@ PocketTransfer is a self-hosted file transfer app. Each invitation connects one 
 
 ## Quick start
 
-From the repository root, start PocketTransfer with Docker Compose.
+Clone the repository and start PocketTransfer with Docker Compose.
 
 ```sh
+git clone https://github.com/NamSyntax/PocketTransfer.git
+cd PocketTransfer
 docker compose up --build
 ```
 
@@ -91,6 +93,6 @@ For live UI updates, run `make web` once, then start `cargo run --locked` and `p
 
 ## Project history
 
-PocketTransfer began in 2023 as a university course project for **Computer Networks**. The [original implementation](https://github.com/NamSyntax/FileSharing_Project/tree/a87597a768738dcb90a2344de506e8ea7c2b73d0) used Node.js and Socket.IO. The current version keeps the original two-device workflow and adds explicit approval, streaming and verified delivery.
+PocketTransfer began in 2023 as a university course project for **Computer Networks**. The [original implementation](https://github.com/NamSyntax/PocketTransfer/tree/a87597a768738dcb90a2344de506e8ea7c2b73d0) used Node.js and Socket.IO. The current version keeps the original two-device workflow and adds explicit approval, streaming and verified delivery.
 
 **Author** &nbsp; [NamSyntax](https://github.com/NamSyntax) &nbsp;·&nbsp; [namsyntax@gmail.com](mailto:namsyntax@gmail.com)
