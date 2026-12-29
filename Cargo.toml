@@ -10,7 +10,7 @@ description = "Room pairing and WebRTC signaling for PocketTransfer"
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 base64 = "0.22"
-hmac = "0.12"
+hmac = "0.13"
 rand = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
