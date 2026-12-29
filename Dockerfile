@@ -1,4 +1,4 @@
-FROM docker.io/library/node:24-bookworm-slim AS client
+FROM docker.io/library/node:26-bookworm-slim AS client
 WORKDIR /src/web
 RUN npm install -g pnpm@11.25.0
 COPY web/package.json web/pnpm-lock.yaml ./
