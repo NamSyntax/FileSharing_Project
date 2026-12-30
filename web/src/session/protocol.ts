@@ -18,29 +18,31 @@ export type Message =
 export type Signal = { description: RTCSessionDescriptionInit } | { candidate: RTCIceCandidateInit }
 
 const messages: Record<string, string> = {
-  rejected: 'Thiết bị kia đã từ chối yêu cầu.',
-  left: 'Thiết bị kia đã rời phiên.',
-  expired: 'Mã đã hết hạn. Hãy tạo mã mới trên máy gửi.',
-  disconnected: 'Phiên đã mất kết nối. Hãy ghép lại hai thiết bị.',
-  invalid_code: 'Mã không đúng hoặc đã hết hạn. Hãy kiểm tra mã trên máy gửi.',
-  invalid_state: 'Phiên này không còn khả dụng. Hãy ghép lại hai thiết bị.',
-  invalid_token: 'Đã quá thời gian nối lại. Hãy bắt đầu một phiên mới.',
-  rate_limited: 'Quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại.',
-  busy: 'Phiên đã có người nhận hoặc máy chủ đang bận. Hãy thử lại sau.',
+  rejected: 'The other device declined the request.',
+  left: 'The other device left the session.',
+  expired: 'This code has expired. Create a new code on the sending device.',
+  disconnected: 'Connection lost. Pair the devices again.',
+  invalid_code: 'This code is invalid or has expired. Check the code on the sending device.',
+  invalid_state: 'This session has ended. Pair the devices again.',
+  invalid_token: 'The session timed out. Start a new transfer.',
+  rate_limited: 'Too many requests. Wait a moment and try again.',
+  busy: 'The server is busy. Try again later.',
 }
 
 export function explain(code: string) {
-  return Object.hasOwn(messages, code) ? messages[code] : 'Không thể tiếp tục phiên. Hãy thử lại.'
+  return Object.hasOwn(messages, code)
+    ? messages[code]
+    : 'Unable to continue this session. Try again.'
 }
 
 // Use a generic label instead of sending the user agent or a stable device ID.
 export function deviceName(ua: string) {
   if (/iPad|iPhone/.test(ua)) return /iPad/.test(ua) ? 'iPad' : 'iPhone'
-  if (/Android/.test(ua)) return 'Thiết bị Android'
-  if (/Windows/.test(ua)) return 'Máy tính Windows'
-  if (/Macintosh/.test(ua)) return 'Máy Mac'
-  if (/Linux/.test(ua)) return 'Máy tính Linux'
-  return 'Trình duyệt khác'
+  if (/Android/.test(ua)) return 'Android device'
+  if (/Windows/.test(ua)) return 'Windows PC'
+  if (/Macintosh/.test(ua)) return 'Mac'
+  if (/Linux/.test(ua)) return 'Linux computer'
+  return 'Web browser'
 }
 
 export function inviteCode(hash: string): string | null {

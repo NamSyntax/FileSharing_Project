@@ -68,10 +68,10 @@ export class Transfer {
     this.detach()
     if (this.stopped || (this.file && this.result)) return
     try {
-      check(channel.readyState === 'open', 'Kênh truyền chưa mở.')
+      check(channel.readyState === 'open', 'The transfer connection is not open yet.')
       check(
         channel.ordered && channel.maxRetransmits == null && channel.maxPacketLifeTime == null,
-        'Cần kênh truyền tin cậy, đúng thứ tự.',
+        'Transfers require a reliable, ordered data channel.',
       )
       const frame = maxMessageSize === 0 ? FRAME : Math.min(FRAME, maxMessageSize)
       validFrame(frame)
@@ -83,7 +83,7 @@ export class Transfer {
           if (typeof data === 'string') this.control(link, decode(data))
           else this.binary(link, data)
         } catch (error) {
-          this.fail(error, 'Không đọc được dữ liệu từ thiết bị kia.')
+          this.fail(error, 'Unable to read data from the other device.')
         }
       }
       const pump = () => void this.pump(link)
@@ -112,7 +112,7 @@ export class Transfer {
         this.send(link, { kind: 'offer', ...this.info, frame })
       }
     } catch (error) {
-      this.fail(error, 'Không thể khởi tạo kênh truyền.')
+      this.fail(error, 'Unable to open the transfer connection.')
     }
   }
 
@@ -135,7 +135,7 @@ export class Transfer {
       if (error instanceof DOMException && error.name === 'AbortError') {
         this.events.offer({ ...this.info }, modeFor(this.info))
       } else {
-        this.fail(error, 'Không thể mở tệp để ghi. Hãy kiểm tra quyền lưu tệp.')
+        this.fail(error, 'Unable to open the file for writing. Check your save permissions.')
       }
     } finally {
       this.picking = false
@@ -183,7 +183,7 @@ export class Transfer {
       if (this.info) {
         check(
           this.id === msg.id && msg.name === this.info.name && msg.size === this.info.size,
-          'Tệp đã thay đổi khi kết nối lại.',
+          'The file changed while reconnecting.',
         )
       }
       this.id = msg.id
@@ -204,8 +204,8 @@ export class Transfer {
       this.fail(
         null,
         msg.kind === 'cancel'
-          ? 'Thiết bị kia đã hủy phiên truyền.'
-          : 'Thiết bị kia gặp lỗi khi truyền tệp.',
+          ? 'The other device canceled the transfer.'
+          : 'The transfer failed on the other device.',
         true,
       )
       return
@@ -273,7 +273,7 @@ export class Transfer {
         if (end - this.committed > WINDOW || channel.bufferedAmount >= BUFFER_LIMIT) return
         const data = await this.file.slice(start, end).arrayBuffer()
         if (this.link !== link || channel.readyState !== 'open') return
-        check(data.byteLength === end - start, 'Tệp nguồn đã thay đổi.')
+        check(data.byteLength === end - start, 'The original file changed during the transfer.')
         // A reconnect may replay a suffix we already hashed, even with a new
         // negotiated frame size. Only hash bytes beyond the previous high mark.
         if (end > this.hashed) {
@@ -285,7 +285,7 @@ export class Transfer {
       }
     } catch (error) {
       if (this.link === link && channel.readyState === 'open') {
-        this.fail(error, 'Không đọc hoặc gửi được tệp nguồn.')
+        this.fail(error, 'Unable to read or send the original file.')
       }
     } finally {
       link.pumping = false
@@ -306,7 +306,7 @@ export class Transfer {
       .then(() => {
         if (this.link === link) return task()
       })
-      .catch((error) => this.fail(error, 'Không ghi được tệp. Hãy kiểm tra dung lượng trống.'))
+      .catch((error) => this.fail(error, 'Unable to write the file. Check available storage.'))
   }
 
   private binary(link: Link, data: unknown) {
@@ -337,7 +337,7 @@ export class Transfer {
     check(this.output && this.committed === this.info?.size)
     this.events.verifying()
     this.digest = bytesToHex(this.hash.digest())
-    check(this.digest === expected, 'Tệp nhận được không khớp mã SHA-256. Hãy gửi lại.')
+    check(this.digest === expected, 'The SHA-256 checksums do not match. Send the file again.')
     this.send(link, { kind: 'verified', digest: this.digest })
     const result = await this.output.finish()
     if (this.stopped) {

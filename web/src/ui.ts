@@ -8,7 +8,7 @@ function element<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
 }
 
-const decimal = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 })
+const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 function size(bytes: number) {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
   let unit = 0
@@ -20,9 +20,9 @@ function size(bytes: number) {
 }
 
 function duration(seconds: number) {
-  if (seconds < 60) return `${Math.max(1, Math.ceil(seconds))} giây`
-  if (seconds < 3600) return `${Math.ceil(seconds / 60)} phút`
-  return `${decimal.format(seconds / 3600)} giờ`
+  if (seconds < 60) return `${Math.max(1, Math.ceil(seconds))} s`
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)} min`
+  return `${decimal.format(seconds / 3600)} h`
 }
 
 function parseCode(text: string) {
@@ -46,7 +46,7 @@ export function createUI(actions: Actions): UI {
 
   function send(files: FileList) {
     if (files.length !== 1) {
-      element('file-error').textContent = 'Vui lòng chọn một tệp mỗi lần.'
+      element('file-error').textContent = 'Choose one file at a time.'
       return
     }
     dropHint.hidden = true
@@ -76,7 +76,7 @@ export function createUI(actions: Actions): UI {
     event.preventDefault()
     if (current?.screen !== 'home') return
     if (data.items[0]?.webkitGetAsEntry?.()?.isDirectory) {
-      element('file-error').textContent = 'Hãy chọn một tệp trong thư mục.'
+      element('file-error').textContent = 'Choose a file inside the folder.'
       return
     }
     send(data.files)
@@ -112,7 +112,7 @@ export function createUI(actions: Actions): UI {
     event.preventDefault()
     const value = parseCode(code.value)
     if (!value) {
-      codeError('Mã nhận cần có đúng 8 chữ số.')
+      codeError('Enter all 8 digits.')
       return
     }
     actions.join(value)
@@ -129,12 +129,11 @@ export function createUI(actions: Actions): UI {
     try {
       await navigator.clipboard.writeText(value)
       if (current === invite) {
-        element('copy-result').textContent =
-          kind === 'code' ? 'Đã sao chép mã.' : 'Đã sao chép liên kết.'
+        element('copy-result').textContent = kind === 'code' ? 'Code copied.' : 'Link copied.'
       }
     } catch {
       if (current !== invite) return
-      element('copy-result').textContent = 'Hãy sao chép phần đã chọn.'
+      element('copy-result').textContent = 'Copy the selected text below.'
       manualCopy.value = value
       manualCopy.hidden = false
       manualCopy.focus()
@@ -158,15 +157,15 @@ export function createUI(actions: Actions): UI {
     element('invite-code').textContent = view.code.slice(0, 4) + ' ' + view.code.slice(4)
     const isLocal = ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].includes(location.hostname)
     element('invite-hint').textContent = isLocal
-      ? 'Liên kết và mã QR chỉ dùng được trên máy này. Để nhận trên máy khác, hãy mở Tới Tay bằng địa chỉ mạng rồi nhập mã.'
-      : 'Trên thiết bị nhận, quét mã QR hoặc nhập mã trên.'
+      ? 'This link and QR code only work here. On another device, open the server’s network address and enter the code.'
+      : 'On the other device, scan the QR code or enter the 8 digits above.'
     qr.hidden = false
     QRCode.toCanvas(qr, view.url, { scale: 10 }, (error) => {
       // qrcode sets the canvas display dimensions inline. Keep our responsive size.
       qr.removeAttribute('style')
       if (error) {
         qr.hidden = true
-        element('invite-hint').textContent = 'Trên thiết bị nhận, nhập mã trên hoặc mở liên kết.'
+        element('invite-hint').textContent = 'On the other device, enter the code or open the link.'
       }
     })
 
@@ -191,18 +190,18 @@ export function createUI(actions: Actions): UI {
     if (view.speed > 0 && view.file.size > view.bytes) {
       stats.push(
         size(view.speed) + '/s',
-        'còn khoảng ' + duration((view.file.size - view.bytes) / view.speed),
+        duration((view.file.size - view.bytes) / view.speed) + ' left',
       )
     }
     element('stats').textContent = stats.join(' · ')
     element('route').textContent = {
-      direct: 'Trực tiếp',
-      relay: 'Qua máy chuyển tiếp',
-      unknown: 'Đang xác định đường truyền',
+      direct: 'Direct',
+      relay: 'Via relay',
+      unknown: 'Checking connection…',
     }[view.route]
   }
 
-  function footer(status: string, note = 'Giữ cả hai tab mở đến khi nhận đủ tệp.') {
+  function footer(status: string, note = 'Keep both tabs open until the transfer finishes.') {
     element('status').textContent = status
     element('note').textContent = note
   }
@@ -246,91 +245,92 @@ export function createUI(actions: Actions): UI {
         element('file-error').textContent = ''
         connection.open = false
         footer(
-          'Không cần tài khoản',
+          'No account needed',
           matchMedia('(pointer: fine)').matches
-            ? 'Kéo và thả tệp vào trang để gửi'
-            : 'Một tệp mỗi lượt',
+            ? 'Drop a file anywhere to send it'
+            : 'One file at a time',
         )
         break
       case 'join':
         code.value = view.code ?? ''
-        footer('Nhận tệp', 'Chỉ dùng mã từ người bạn tin cậy.')
+        footer('Receive file', 'Only use codes from people you trust.')
         break
       case 'invite':
         invite(view)
-        footer('Đang chờ người nhận', 'Chỉ chia sẻ mã với người nhận.')
+        footer('Waiting for recipient', 'Only share the code with the recipient.')
         break
       case 'request':
         element('receiver').textContent = view.name
-        footer('Yêu cầu nhận tệp', 'Tên thiết bị do bên nhận cung cấp.')
+        footer('Connection request', 'Device names aren’t verified.')
         break
       case 'offer': {
         const info = {
-          disk: 'Chọn nơi lưu khi bấm nhận tệp.',
-          blob: 'Bạn có thể lưu tệp sau khi nhận đủ.',
-          temporary: 'Trình duyệt sẽ giữ một bản tạm trên máy này. Hãy lưu tệp trước khi bấm Xong.',
-          unsupported: `Trình duyệt này chỉ nhận được tệp tối đa ${size(MAX_BLOB_SIZE)}. Hãy thử trên máy tính có hỗ trợ lưu trực tiếp.`,
+          disk: 'Choose where to save the file when you accept.',
+          blob: 'You can save the file once the transfer finishes.',
+          temporary:
+            'Your browser will keep a temporary copy on this device. Save the file before selecting Done.',
+          unsupported: `This browser can receive files up to ${size(MAX_BLOB_SIZE)}. Try a desktop browser that can save directly to disk.`,
         }
         element('sender').textContent = view.name
         element('offer-name').textContent = view.file.name
         element('offer-info').textContent = size(view.file.size) + ' · ' + info[view.mode]
         element('accept').hidden = view.mode === 'unsupported'
-        footer('Yêu cầu gửi tệp', 'Chỉ nhận tệp từ người bạn tin cậy.')
+        footer('Incoming file', 'Only accept files from people you trust.')
         break
       }
       case 'busy':
         panel = 'progress'
         stage.textContent = view.message
         stats.textContent = ''
-        footer('Phiên chia sẻ')
+        footer('File transfer')
         break
       case 'transfer':
         panel = 'progress'
-        stage.textContent = view.role === 'sender' ? 'Đang gửi' : 'Đang nhận'
+        stage.textContent = view.role === 'sender' ? 'Sending' : 'Receiving'
         element('peer').textContent = view.name
         transfer(view)
-        footer('Đã kết nối')
+        footer('Connected')
         break
       case 'reconnecting':
         panel = 'progress'
-        stage.textContent = 'Mất kết nối'
+        stage.textContent = 'Connection lost'
         if (view.file) progress(view.bytes, view.file.size)
         stats.textContent = view.file
-          ? `Đã nhận ${size(view.bytes)}. Đang thử kết nối lại.`
-          : 'Đang thử kết nối lại.'
-        footer('Đang thử lại')
+          ? `${size(view.bytes)} received. Reconnecting…`
+          : 'Reconnecting…'
+        footer('Retrying')
         break
       case 'verifying':
         panel = 'progress'
-        stage.textContent = 'Đang kiểm tra'
+        stage.textContent = 'Verifying file'
         progress(1, 1)
-        stats.textContent = 'Đang đối chiếu nội dung tệp ở hai thiết bị.'
-        footer('Chờ xác nhận')
+        stats.textContent = 'Checking that both copies match.'
+        footer('Waiting for confirmation')
         break
       case 'complete': {
         const sender = view.role === 'sender'
         element('receipt').textContent = sender
-          ? 'Bên kia đã nhận đủ'
+          ? 'Delivery confirmed'
           : view.saved
-            ? 'Đã lưu'
-            : 'Đã nhận đủ'
+            ? 'File saved'
+            : 'File received'
         element('result').textContent = sender
-          ? 'Thiết bị nhận đã kiểm tra tệp. Bạn có thể đóng tab.'
+          ? 'The other device verified the file. You can close this tab.'
           : view.saved
-            ? 'Tệp đã được lưu ở nơi bạn chọn.'
-            : 'Hãy bấm Lưu tệp và đợi tải xong trước khi đóng tab hoặc bấm Xong.'
+            ? 'Your file is in the location you chose.'
+            : 'Save the file and let the download finish before you select Done or close this tab.'
         download.hidden = !view.url
         if (view.url) {
           download.href = view.url
           download.download = view.file.name
         }
         element('finish').classList.toggle('primary', !view.url)
-        footer('Đã kiểm tra tệp', 'Phiên chia sẻ đã kết thúc.')
+        footer('File verified', 'Transfer complete.')
         break
       }
       case 'error':
         element('reason').textContent = view.message
-        footer('Phiên đã dừng', 'Bạn có thể bắt đầu lại.')
+        footer('Transfer stopped', 'You can start a new transfer.')
         break
     }
 

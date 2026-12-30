@@ -42,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("missing WEB_ROOT/index.html, build the web app or set WEB_ROOT".into());
     }
     let listener = TcpListener::bind(config.bind).await?;
-    eprintln!("Tới Tay listening on {}", listener.local_addr()?);
+    eprintln!("PocketTransfer listening on {}", listener.local_addr()?);
     let state = Server::new(config);
     let app = routes(&state);
     let stop = state.stop.clone();

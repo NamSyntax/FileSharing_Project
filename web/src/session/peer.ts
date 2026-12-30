@@ -1,6 +1,8 @@
 import type { Role, Route } from '../model'
 import type { Signal } from './protocol'
 
+const CHANNEL_LABEL = 'pockettransfer-v1'
+
 type Events = {
   send: (s: Signal) => void
   open: (channel: RTCDataChannel, limit?: number) => void
@@ -55,7 +57,7 @@ export class Peer {
       }
     }
     if (role === 'sender') {
-      this.bind(pc.createDataChannel('toitay-v1', { ordered: true }))
+      this.bind(pc.createDataChannel(CHANNEL_LABEL, { ordered: true }))
       this.negotiation = this.describe().catch(this.lost)
     } else {
       pc.ondatachannel = (event) => this.bind(event.channel)
@@ -85,7 +87,7 @@ export class Peer {
     if (
       this.closed ||
       this.channel ||
-      channel.label !== 'toitay-v1' ||
+      channel.label !== CHANNEL_LABEL ||
       !channel.ordered ||
       channel.maxRetransmits !== null ||
       channel.maxPacketLifeTime !== null

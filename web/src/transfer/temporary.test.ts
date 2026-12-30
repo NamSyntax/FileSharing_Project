@@ -91,7 +91,7 @@ test('small files stay in memory, large files require both writable OPFS and Web
 test('quota is checked before creating any file or accepting payloads', async () => {
   const { estimate, getDirectory } = storage()
   estimate.mockResolvedValueOnce({ usage: 200, quota: large.size + 100 })
-  await expect(Output.open(large)).rejects.toThrow('không đủ chỗ')
+  await expect(Output.open(large)).rejects.toThrow('Not enough browser storage')
   expect(getDirectory).not.toHaveBeenCalled()
 })
 
@@ -99,13 +99,13 @@ test('active entries stay locked through download, stale cleanup ignores unrelat
   const { entries, file, read, held, stream, getDirectoryHandle } = storage()
   const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   const output = await Output.open(large)
-  expect(getDirectoryHandle).toHaveBeenCalledWith('toitay-receive-v1', { create: true })
+  expect(getDirectoryHandle).toHaveBeenCalledWith('pockettransfer-receive-v1', { create: true })
   const [name] = entries.keys()
-  expect(name).toMatch(/^tt-[0-9a-f]{32}\.part$/)
-  const unrelated = 'tt-' + 'f'.repeat(32) + '.part'
+  expect(name).toMatch(/^pt-[0-9a-f]{32}\.part$/)
+  const unrelated = 'pt-' + 'f'.repeat(32) + '.part'
   entries.set('notes.txt', 'file')
   entries.set(unrelated, 'directory')
-  entries.set('tt-' + '0'.repeat(32) + '.part', 'file')
+  entries.set('pt-' + '0'.repeat(32) + '.part', 'file')
   await cleanupTemporaryFiles()
   expect([...entries.keys()]).toEqual([name, 'notes.txt', unrelated])
   await output.write(new ArrayBuffer(17))
@@ -143,7 +143,7 @@ test('an open failure releases the lock and a failed removal is retried on the n
   const { entries, createWritable, held, directory } = storage()
   createWritable.mockRejectedValueOnce(new Error('denied'))
   directory.removeEntry.mockRejectedValueOnce(new Error('busy'))
-  await expect(Output.open(large)).rejects.toThrow('Không tạo được tệp tạm')
+  await expect(Output.open(large)).rejects.toThrow('Unable to create a temporary file')
   expect(held.size).toBe(0)
   expect(entries.size).toBe(1)
   await cleanupTemporaryFiles()

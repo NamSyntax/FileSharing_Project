@@ -37,7 +37,7 @@ function start(intent: Intent) {
   try {
     if ('file' in intent) validFile(intent.file)
     if (typeof RTCPeerConnection !== 'function') {
-      throw new TransferError('Trình duyệt này không hỗ trợ WebRTC. Hãy mở trên trình duyệt khác.')
+      throw new TransferError('This browser does not support WebRTC. Try another browser.')
     }
     current = new Exchange(intent)
     current.begin()
@@ -45,7 +45,7 @@ function start(intent: Intent) {
     current?.close()
     ui.render({
       screen: 'error',
-      message: e instanceof TransferError ? e.message : 'Không tạo được phiên. Hãy thử lại.',
+      message: e instanceof TransferError ? e.message : 'Could not start the transfer. Try again.',
     })
   }
 }
@@ -88,7 +88,7 @@ class Exchange {
         } else if (message.type === 'request' && this.file) {
           this.render({ screen: 'request', file: this.file, name: message.name })
         } else if (message.type === 'pending') {
-          this.busy('Đang chờ người gửi cho phép…')
+          this.busy('Waiting for sender approval…')
         }
       },
       paired: (peer) => {
@@ -96,7 +96,7 @@ class Exchange {
         this.route = 'unknown'
         this.transfer.detach()
         this.connected = false
-        if (!this.transferring) this.busy('Đang kết nối hai thiết bị…')
+        if (!this.transferring) this.busy('Connecting devices…')
       },
       open: (channel, limit) => {
         this.connected = true
@@ -105,7 +105,9 @@ class Exchange {
         this.speed = 0
         if (!this.transferring)
           this.busy(
-            this.role === 'sender' ? 'Đang chờ bên kia nhận tệp…' : 'Đang chờ thông tin tệp…',
+            this.role === 'sender'
+              ? 'Waiting for the recipient to accept…'
+              : 'Waiting for file details…',
           )
         this.transfer.attach(channel, limit)
       },
@@ -177,7 +179,7 @@ class Exchange {
     clearTimeout(this.watchdog)
     this.watchdog = window.setTimeout(() => {
       this.fail(
-        'Không nhận được xác nhận trong 90 giây. Kiểm tra kết nối và dung lượng trống trên máy nhận.',
+        'No response for 90 seconds. Check the connection and free space on the receiving device.',
       )
     }, 90_000)
   }
@@ -191,7 +193,7 @@ class Exchange {
   }
 
   begin() {
-    this.busy('Đang kết nối máy chủ…')
+    this.busy('Connecting to the server…')
     this.connection.connect(
       'file' in this.intent
         ? { type: 'create', name }
@@ -200,12 +202,12 @@ class Exchange {
   }
 
   approve() {
-    this.busy('Đang kết nối hai thiết bị…')
+    this.busy('Connecting devices…')
     this.connection.send({ type: 'approve' })
   }
 
   accept() {
-    this.busy('Đang chuẩn bị nhận tệp…')
+    this.busy('Preparing to receive…')
     void this.transfer.accept()
   }
 

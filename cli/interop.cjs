@@ -10,9 +10,9 @@ const { createInterface } = require('node:readline')
 const assert = require('node:assert/strict')
 
 const root = resolve(__dirname, '..')
-const binary = process.platform === 'win32' ? 'toitay.exe' : 'toitay'
-const clientPath = join(__dirname, 'target/debug', binary)
-const serverPath = join(root, 'target/debug', binary)
+const executableSuffix = process.platform === 'win32' ? '.exe' : ''
+const clientPath = join(__dirname, 'target', 'debug', 'pockettransfer' + executableSuffix)
+const serverPath = join(root, 'target', 'debug', 'pockettransfer-server' + executableSuffix)
 
 async function firstLine(stream) {
   const lines = createInterface({ input: stream })
@@ -32,8 +32,8 @@ async function firstLine(stream) {
 async function main() {
   const engine = process.env.TEST_BROWSER === 'firefox' ? firefox : chromium
   const payload = randomBytes(2 * 1024 * 1024 + 17)
-  const folder = await mkdtemp(join(tmpdir(), 'toitay-'))
-  const source = join(folder, 'tới-tay.bin')
+  const folder = await mkdtemp(join(tmpdir(), 'pockettransfer-'))
+  const source = join(folder, 'café.bin')
   const dest = join(folder, 'dest.bin')
   const server = spawn(serverPath, [], {
     cwd: root,

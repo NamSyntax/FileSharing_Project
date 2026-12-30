@@ -397,6 +397,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pockettransfer-server"
+version = "2.0.0"
+dependencies = [
+ "axum",
+ "base64",
+ "futures-util",
+ "hmac",
+ "rand 0.10.5",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tokio",
+ "tokio-tungstenite",
+ "tower-http",
+]
+
+[[package]]
 name = "ppv-lite86"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -620,23 +637,6 @@ dependencies = [
  "quote",
  "syn 3.0.12",
  "unicode-ident",
-]
-
-[[package]]
-name = "toitay"
-version = "2.0.0"
-dependencies = [
- "axum",
- "base64",
- "futures-util",
- "hmac",
- "rand 0.10.5",
- "serde",
- "serde_json",
- "sha1",
- "tokio",
- "tokio-tungstenite",
- "tower-http",
 ]
 
 [[package]]

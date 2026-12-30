@@ -77,9 +77,7 @@ export class Connection {
               lost: () => this.lost(),
             })
           } catch {
-            this.stop(
-              'Trình duyệt không mở được kết nối WebRTC. Hãy kiểm tra hỗ trợ WebRTC hoặc cấu hình máy chủ.',
-            )
+            this.stop('Unable to start WebRTC. Check browser support and server settings.')
           }
           return
         case 'signal':
@@ -126,7 +124,7 @@ export class Connection {
     this.dropPeer()
     this.events.lost()
     this.expiry ??= window.setTimeout(() => {
-      this.stop('Không thể nối lại. Hãy kiểm tra mạng trên cả hai máy và thử lại.')
+      this.stop('Unable to reconnect. Check the network on both devices and try again.')
     }, 110_000) // 90s to reclaim the server session, then up to 20s to negotiate ICE.
   }
 
@@ -135,7 +133,7 @@ export class Connection {
     this.dropSocket()
     const token = this.token
     if (!this.paired || !token) {
-      this.stop('Không kết nối được với máy chủ. Hãy kiểm tra mạng và thử lại.')
+      this.stop('Unable to reach the server. Check your connection and try again.')
       return
     }
     this.waitForPeer()

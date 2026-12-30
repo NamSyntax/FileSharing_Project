@@ -28,8 +28,8 @@ use webrtc::{
     },
 };
 
-const CHANNEL: &str = "toitay-v1";
-const LABEL: &str = "Tới Tay CLI";
+const CHANNEL: &str = "pockettransfer-v1";
+const LABEL: &str = "PocketTransfer CLI";
 
 pub struct Channel {
     pub dc: Arc<RTCDataChannel>,

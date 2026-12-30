@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#111111" />
-    <meta name="apple-mobile-web-app-title" content="Tới Tay" />
+    <meta name="apple-mobile-web-app-title" content="PocketTransfer" />
     <meta
       name="description"
-      content="Gửi tệp giữa hai thiết bị, biết khi nào bên kia nhận đủ. Mở Tới Tay ngay trên trình duyệt, không cần tài khoản."
+      content="Send files between devices in your browser and get delivery confirmation. No account required."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>Tới Tay · Chia sẻ tệp</title>
+    <title>PocketTransfer · Share a file</title>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
@@ -20,35 +20,35 @@
       <svg viewBox="0 0 32 30" aria-hidden="true">
         <path d="M2 8h15L11 2m6 6-6 6M30 22H15l6 6m-6-6 6-6" />
       </svg>
-      Tới Tay
+      PocketTransfer
     </header>
     <main>
-      <noscript>Hãy bật JavaScript để gửi hoặc nhận tệp.</noscript>
+      <noscript>Enable JavaScript to send or receive a file.</noscript>
       <p id="file" class="eyebrow" hidden><bdi id="filename"></bdi><span id="filesize"></span></p>
       <section id="home">
-        <h1>Chia sẻ tệp<span>.</span></h1>
-        <p>Gửi giữa hai thiết bị, biết khi nào bên kia nhận đủ.</p>
+        <h1>Share a file<span>.</span></h1>
+        <p>Know when it reaches the other device.</p>
         <div class="actions">
           <input id="file-input" type="file" hidden />
           <button id="send" class="primary">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 16V3m-6 6 6-6 6 6M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
             </svg>
-            Gửi tệp
+            Send file
           </button>
           <button id="enter">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17" />
             </svg>
-            Nhập mã
+            Enter code
           </button>
         </div>
         <p id="file-error" class="error" role="alert"></p>
       </section>
       <section id="join" hidden>
-        <h1><label for="code">Nhập mã nhận</label></h1>
+        <h1><label for="code">Enter code</label></h1>
         <form novalidate>
-          <p id="hint">Mã gồm 8 chữ số hiển thị trên thiết bị gửi.</p>
+          <p id="hint">Use the 8-digit code on the sending device.</p>
           <input
             id="code"
             inputmode="numeric"
@@ -60,27 +60,27 @@
           />
           <p id="code-error" class="error" role="alert"></p>
           <div class="actions">
-            <button class="primary">Kết nối</button>
-            <button type="button" id="back">Quay lại</button>
+            <button class="primary">Connect</button>
+            <button type="button" id="back">Back</button>
           </div>
         </form>
       </section>
       <section id="invite" hidden>
         <div class="pair">
           <div>
-            <h1>Mã nhận dùng một lần</h1>
+            <h1>One-time code</h1>
             <div id="invite-code" dir="ltr"></div>
-            <p id="expiry">Hết hạn sau <span id="countdown" role="timer"></span></p>
+            <p id="expiry">Expires in <span id="countdown" role="timer"></span></p>
           </div>
           <canvas
             id="qr"
             width="320"
             height="320"
             role="img"
-            aria-label="Mã QR để mở liên kết nhận tệp"
+            aria-label="Scan to open the transfer link"
           ></canvas>
         </div>
-        <p id="invite-hint">Trên thiết bị nhận, quét mã QR hoặc nhập mã trên.</p>
+        <p id="invite-hint"></p>
         <div class="actions">
           <button id="copy-link" class="primary">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -88,29 +88,31 @@
                 d="m10 14 4-4m-3-3 2.5-2.5a4.25 4.25 0 0 1 6 6L17 13m-4 4-2.5 2.5a4.25 4.25 0 0 1-6-6L7 11"
               />
             </svg>
-            Sao chép liên kết
+            Copy link
           </button>
-          <button id="copy-code">Sao chép mã</button>
-          <button data-cancel>Hủy</button>
+          <button id="copy-code">Copy code</button>
+          <button data-cancel>Cancel</button>
         </div>
         <p id="copy-result" role="status"></p>
-        <input id="manual-copy" aria-label="Nội dung cần sao chép" readonly hidden />
+        <input id="manual-copy" aria-label="Text to copy" readonly hidden />
       </section>
       <section id="request" hidden>
-        <h1>Cho phép nhận tệp?</h1>
-        <p><bdi id="receiver"></bdi> vừa nhập mã. Chỉ cho phép thiết bị bạn đang chờ.</p>
+        <h1>Allow this device?</h1>
+        <p>
+          <bdi id="receiver"></bdi> entered your code. Continue only if you recognize this device.
+        </p>
         <div class="actions">
-          <button id="approve" class="primary">Cho phép</button>
-          <button data-reject>Từ chối</button>
+          <button id="approve" class="primary">Allow</button>
+          <button data-reject>Decline</button>
         </div>
       </section>
       <section id="offer" hidden>
-        <p class="eyebrow"><bdi id="sender"></bdi> muốn gửi một tệp</p>
+        <p class="eyebrow">Incoming file from <bdi id="sender"></bdi></p>
         <h1 dir="auto" id="offer-name"></h1>
         <p id="offer-info"></p>
         <div class="actions">
-          <button id="accept" class="primary">Nhận tệp</button>
-          <button data-reject>Từ chối</button>
+          <button id="accept" class="primary">Receive file</button>
+          <button data-reject>Decline</button>
         </div>
       </section>
       <section id="progress" hidden>
@@ -118,13 +120,13 @@
           <h1 id="stage"></h1>
           <span id="percent" aria-hidden="true"></span>
         </div>
-        <progress id="meter" max="100" aria-label="Tiến độ truyền tệp"></progress>
+        <progress id="meter" max="100" aria-label="Transfer progress"></progress>
         <p id="stats"></p>
         <details id="connection">
-          <summary>Chi tiết kết nối</summary>
+          <summary>Connection details</summary>
           <p><bdi id="peer"></bdi> · <span id="route"></span></p>
         </details>
-        <div class="actions"><button data-cancel>Hủy</button></div>
+        <div class="actions"><button data-cancel>Cancel</button></div>
       </section>
       <section id="complete" hidden>
         <h1>
@@ -136,23 +138,23 @@
         </h1>
         <p id="result"></p>
         <div class="actions">
-          <a id="download" class="primary" download>Lưu tệp</a>
-          <button id="finish" data-cancel>Xong</button>
+          <a id="download" class="primary" download>Save file</a>
+          <button id="finish" data-cancel>Done</button>
         </div>
       </section>
       <section id="error" hidden>
-        <h1>Chưa hoàn tất</h1>
+        <h1>Transfer incomplete</h1>
         <p id="reason" role="alert"></p>
         <div class="actions">
-          <button id="retry" class="primary">Thử lại</button>
-          <button data-cancel>Quay lại</button>
+          <button id="retry" class="primary">Try again</button>
+          <button data-cancel>Back</button>
         </div>
       </section>
     </main>
     <footer>
-      <span id="status">Không cần tài khoản</span>
-      <span id="note">Kéo và thả tệp vào trang để gửi</span>
+      <span id="status">No account needed</span>
+      <span id="note">Drop a file anywhere to send it</span>
     </footer>
-    <div id="drop-hint" hidden>Thả một tệp để gửi</div>
+    <div id="drop-hint" hidden>Drop a file to send it</div>
   </body>
 </html>

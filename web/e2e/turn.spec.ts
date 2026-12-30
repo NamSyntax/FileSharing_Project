@@ -76,8 +76,8 @@ test('TURN relay delivers a verified file through real coturn allocations', asyn
     await expect.poll(() => selectedPair(page)).toEqual(['relay', 'relay'])
   }
   await receiver.locator('#accept').click()
-  await expect(sender.locator('#receipt')).toHaveText('Bên kia đã nhận đủ')
-  await expect(receiver.locator('#route')).toHaveText('Qua máy chuyển tiếp')
+  await expect(sender.locator('#receipt')).toHaveText('Delivery confirmed')
+  await expect(receiver.locator('#route')).toHaveText('Via relay')
   const [download] = await Promise.all([
     receiver.waitForEvent('download'),
     receiver.locator('#download').click(),

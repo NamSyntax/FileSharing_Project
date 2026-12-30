@@ -1,4 +1,4 @@
-// From the checkout root: node docs/lab/replay.cjs
+// See docs/design.md for running this against the original 2023 checkout.
 // Requires Playwright and its Chromium build, plus the original npm dependencies.
 const assert = require('node:assert/strict')
 const { fork } = require('node:child_process')
