@@ -3,13 +3,13 @@ export type Command =
   | { type: 'join'; name: string; code: string }
   | { type: 'approve' | 'reject' | 'leave' }
   | { type: 'resume'; token: string }
-  | { type: 'signal'; data: Signal }
+  | { type: 'signal'; generation: number; data: Signal }
 
 export type Message =
   | { type: 'created'; token: string; code: string; expiresIn: number }
   | { type: 'request'; name: string }
   | { type: 'pending'; token: string }
-  | { type: 'paired'; name: string; iceServers: RTCIceServer[] }
+  | { type: 'paired'; generation: number; name: string; iceServers: RTCIceServer[] }
   | { type: 'away' }
   | { type: 'ended'; reason: string }
   | { type: 'error'; code: string }

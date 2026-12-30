@@ -1,7 +1,8 @@
 import { check, type FileInfo } from './protocol'
+import { openTemporaryFile, supportsTemporaryFiles, type TemporaryFile } from './temporary'
 
 export type Result = { saved: boolean; url?: string }
-export type Mode = 'disk' | 'blob' | 'unsupported'
+export type Mode = 'disk' | 'blob' | 'temporary' | 'unsupported'
 export const MAX_BLOB_SIZE = 32 * 1024 * 1024
 
 type Picker = (options: { suggestedName: string }) => Promise<FileSystemFileHandle>
@@ -10,13 +11,16 @@ const browser = globalThis as typeof globalThis & { showSaveFilePicker?: Picker 
 export function modeFor(file: FileInfo): Mode {
   if (typeof browser.showSaveFilePicker === 'function' && browser.isSecureContext !== false)
     return 'disk'
-  return file.size <= MAX_BLOB_SIZE ? 'blob' : 'unsupported'
+  if (file.size <= MAX_BLOB_SIZE) return 'blob'
+  return supportsTemporaryFiles() ? 'temporary' : 'unsupported'
 }
 
-// Disk writes stay in a temporary file until the hash matches and close resolves.
-// Browsers without a picker get a bounded Blob and an explicit download link.
+// Only a successfully closed file chosen by the user counts as saved. An
+// OPFS file and a bounded in-memory Blob both need an explicit download.
 export class Output {
   private stream?: FileSystemWritableFileStream
+  private temporary?: TemporaryFile
+  private closing?: Promise<void>
   private parts: ArrayBuffer[] = []
 
   static async open(file: FileInfo) {
@@ -26,6 +30,9 @@ export class Output {
     if (mode === 'disk') {
       const handle = await browser.showSaveFilePicker!({ suggestedName: file.name })
       output.stream = await handle.createWritable()
+    } else if (mode === 'temporary') {
+      output.temporary = await openTemporaryFile(file.size)
+      output.stream = output.temporary.stream
     }
     return output
   }
@@ -37,9 +44,14 @@ export class Output {
 
   async finish(): Promise<Result> {
     if (this.stream) {
-      await this.stream.close()
+      const temporary = this.temporary
+      this.closing = this.stream.close()
+      await this.closing
       this.stream = undefined
-      return { saved: true }
+      if (!temporary) return { saved: true }
+      const file = await temporary.handle.getFile()
+      check(file.size === temporary.size, 'Tệp tạm không đầy đủ. Hãy kiểm tra dung lượng trống.')
+      return { saved: false, url: URL.createObjectURL(file) }
     }
     const url = URL.createObjectURL(new Blob(this.parts, { type: 'application/octet-stream' }))
     this.parts = []
@@ -48,7 +60,11 @@ export class Output {
 
   abort() {
     this.parts = []
-    void this.stream?.abort().catch(() => {})
+    const pending = this.stream?.abort()
+    const temporary = this.temporary
     this.stream = undefined
+    this.temporary = undefined
+    // Never delete an OPFS entry while a write or close still holds it.
+    void Promise.allSettled([pending, this.closing]).then(() => temporary?.release())
   }
 }

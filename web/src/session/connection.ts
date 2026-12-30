@@ -66,7 +66,7 @@ export class Connection {
           this.events.paired(message.name)
           try {
             this.peer = new Peer(this.role, message.iceServers, {
-              send: (data) => this.send({ type: 'signal', data }),
+              send: (data) => this.send({ type: 'signal', generation: message.generation, data }),
               open: (channel, limit) => {
                 this.retries = 0
                 clearTimeout(this.expiry)
@@ -127,7 +127,7 @@ export class Connection {
     this.events.lost()
     this.expiry ??= window.setTimeout(() => {
       this.stop('Không thể nối lại. Hãy kiểm tra mạng trên cả hai máy và thử lại.')
-    }, 85_000)
+    }, 110_000) // 90s to reclaim the server session, then up to 20s to negotiate ICE.
   }
 
   private lost() {
